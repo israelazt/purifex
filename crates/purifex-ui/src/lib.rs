@@ -17,6 +17,7 @@ mod compare_panel;
 mod context_menu;
 mod dialog;
 mod dialog_view;
+mod disk_categories;
 mod disk_lists;
 mod disk_page;
 mod drivers_filters;

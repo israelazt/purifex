@@ -327,6 +327,7 @@ mod states {
             name: name.into(),
             bytes: mb << 20,
             files: 1000,
+            marks: 0,
         };
         let tree = ScanTree::build(
             vec![
@@ -361,7 +362,30 @@ mod states {
             seconds: 61,
             tree,
             coverage,
+            categories: disk_categories(),
         }
+    }
+
+    fn disk_categories() -> Vec<purifex_domain::disk::Category> {
+        use purifex_domain::disk::{Category, CategoryKind, Part};
+        [
+            (CategoryKind::VirtualMachines, 64, r"C:\Users\yo\Videos"),
+            (CategoryKind::RustBuild, 41, r"C:\Users\yo\Videos"),
+            (CategoryKind::NodeModules, 23, r"C:\Users\yo\web"),
+            (CategoryKind::WindowsComponents, 9, r"C:\Windows"),
+        ]
+        .map(|(kind, gb, path)| Category {
+            kind,
+            class: kind.class(),
+            bytes: gb << 30,
+            folders: 3,
+            places: vec![Part {
+                path: path.into(),
+                bytes: gb << 30,
+                rest: false,
+            }],
+        })
+        .to_vec()
     }
 
     /// A scan half way.
@@ -395,6 +419,13 @@ mod states {
                 .disk_nav
                 .apply(DiskBrowse::Into(vec!["Users".into(), "yo".into()])),
             "unreadable" => model.disk_nav.apply(DiskBrowse::ToggleUnreadable),
+            "categories" => {
+                use purifex_domain::disk::{CategoryKind, DiskTab};
+                model.disk_nav.apply(DiskBrowse::Tab(DiskTab::Categories));
+                model
+                    .disk_nav
+                    .apply(DiskBrowse::Category(CategoryKind::RustBuild));
+            }
             _ => {}
         }
         model.disk = match step {

@@ -1,7 +1,7 @@
 //! The folders of a scan with what they take, added from the bottom up. Small folders are
 //! added to their parent: no byte is lost, only the detail.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// A folder as the walk saw it: only what is directly inside it.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -13,10 +13,12 @@ pub struct RawFolder {
     /// Bytes on disk of its own files.
     pub bytes: u64,
     pub files: u64,
+    /// Which proof files it holds directly (see [`super::category`]).
+    pub marks: u8,
 }
 
 /// A folder with everything under it.
-#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Folder {
     pub name: String,
     /// Bytes on disk, everything under it included.
@@ -35,7 +37,7 @@ impl Folder {
 
 /// A piece of the disk for the list of what takes most: a whole folder, or what a folder
 /// has outside the subfolders listed apart. No two pieces share a byte.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Part {
     pub path: String,
     pub bytes: u64,
@@ -53,7 +55,7 @@ impl Part {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ScanTree {
     pub root: Folder,
 }
@@ -151,6 +153,7 @@ mod tests {
             name: name.into(),
             bytes,
             files: 1,
+            marks: 0,
         }
     }
 

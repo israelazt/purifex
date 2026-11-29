@@ -9,12 +9,15 @@ use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
+use purifex_domain::disk::category::mark_of;
 use purifex_domain::disk::{DiskWalker, RawFolder, WalkWatch, Walked};
 
 use super::win::{self, Entry};
 
 /// Measured on a full disk: 1 thread 251 s, 4 threads 105 s, 8 threads 59 s.
 const THREADS: usize = 8;
+/// The lengths of the names of the proof files: other names are not even converted.
+const MARK_LENGTHS: std::ops::RangeInclusive<usize> = 10..=12;
 /// How deep below the root the places of the partial list are (`C:\Users\name`).
 const PLACE_DEPTH: usize = 2;
 const DIRECTORY: u32 = 0x10;
@@ -110,7 +113,7 @@ impl Shared {
             }
         }
         if let Some(slot) = state.found.folders.get_mut(folder.place) {
-            (slot.files, slot.bytes) = (files, bytes);
+            (slot.files, slot.bytes, slot.marks) = (files, bytes, read.marks);
         }
         for name in read.subfolders {
             let place = state.found.folders.len();
@@ -143,6 +146,8 @@ struct Counted {
     links: u64,
     cloud_only: u64,
     failed: bool,
+    /// The proof files it holds (see the categories of the domain).
+    marks: u8,
 }
 
 fn count(path: &Path, entries: &[Entry]) -> Counted {
@@ -159,6 +164,9 @@ fn count(path: &Path, entries: &[Entry]) -> Counted {
             if size == 0 && entry.logical >= ASK_ABOUT_ZERO_FROM {
                 let file = path.join(OsString::from_wide(&entry.name));
                 size = win::size_on_disk(&file).unwrap_or(0);
+            }
+            if MARK_LENGTHS.contains(&entry.name.len()) {
+                counted.marks |= mark_of(&String::from_utf16_lossy(&entry.name));
             }
             counted.files.push((entry.id, size));
         }

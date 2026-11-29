@@ -109,12 +109,7 @@ fn done(c: &mut Canvas, m: &Model, report: &DiskReport, area: Rect) -> f32 {
             Rect::new(area.x, y, area.w, 0.0),
         );
     }
-    y += disk_lists::result(
-        c,
-        &report.tree,
-        &m.disk_nav,
-        Rect::new(area.x, y, area.w, 0.0),
-    );
+    y += disk_lists::result(c, report, &m.disk_nav, Rect::new(area.x, y, area.w, 0.0));
     y - area.y
 }
 

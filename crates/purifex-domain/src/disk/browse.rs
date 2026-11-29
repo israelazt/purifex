@@ -1,12 +1,13 @@
 //! Where the person is looking in the result of a scan.
 
-use super::{Folder, ScanTree};
+use super::{CategoryKind, Folder, ScanTree};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DiskTab {
     #[default]
     Largest,
     Folders,
+    Categories,
 }
 
 /// What the person asks to look at.
@@ -15,6 +16,8 @@ pub enum DiskBrowse {
     Tab(DiskTab),
     /// The folder reached by these names from the root, in the list by folders.
     Into(Vec<String>),
+    /// Opens (or closes) the folders of a category.
+    Category(CategoryKind),
     /// Shows or hides the folders that could not be read.
     ToggleUnreadable,
 }
@@ -25,6 +28,8 @@ pub struct DiskNav {
     /// The names of the folders opened one inside the other, from the root.
     pub path: Vec<String>,
     pub unreadable_open: bool,
+    /// The category whose folders are listed.
+    pub category: Option<CategoryKind>,
 }
 
 impl DiskNav {
@@ -32,6 +37,9 @@ impl DiskNav {
         match change {
             DiskBrowse::Tab(tab) => self.tab = tab,
             DiskBrowse::Into(path) => (self.tab, self.path) = (DiskTab::Folders, path),
+            DiskBrowse::Category(kind) => {
+                self.category = (self.category != Some(kind)).then_some(kind);
+            }
             DiskBrowse::ToggleUnreadable => self.unreadable_open = !self.unreadable_open,
         }
     }
@@ -76,6 +84,7 @@ mod tests {
             name: name.into(),
             bytes: 1,
             files: 1,
+            marks: 0,
         };
         ScanTree::build(
             vec![

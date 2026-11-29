@@ -1,6 +1,6 @@
 //! What a scan needs from the system.
 
-use super::{RawFolder, VolumeUse, WalkWatch};
+use super::{Places, RawFolder, VolumeUse, WalkWatch};
 
 /// What a walk found.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -25,6 +25,8 @@ pub trait DiskWalker: Send + Sync {
 pub trait Volumes: Send + Sync {
     /// The root of the volume where the system is (`C:\`).
     fn system_root(&self) -> String;
+    /// The folders of the person that known places hang from.
+    fn places(&self) -> Places;
     /// What the volume says of itself, when `root` is the root of a volume.
     fn use_of(&self, root: &str) -> Result<Option<VolumeUse>, String>;
 }

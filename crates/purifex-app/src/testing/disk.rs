@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use purifex_domain::disk::{DiskWalker, RawFolder, VolumeUse, Volumes, WalkWatch, Walked};
+use purifex_domain::disk::{DiskWalker, Places, RawFolder, VolumeUse, Volumes, WalkWatch, Walked};
 
 #[derive(Default)]
 pub struct FakeDisk {
@@ -55,6 +55,7 @@ impl DiskWalker for FakeDisk {
             name: name.into(),
             bytes,
             files: 1,
+            marks: 0,
         };
         Ok(Some(Walked {
             folders: vec![folder(None, root, 0), folder(Some(0), "Games", Self::BYTES)],
@@ -72,6 +73,13 @@ impl FakeVolumes {
 }
 
 impl Volumes for FakeVolumes {
+    fn places(&self) -> Places {
+        Places {
+            system_root: r"C:\".into(),
+            ..Places::default()
+        }
+    }
+
     fn system_root(&self) -> String {
         r"C:\".into()
     }

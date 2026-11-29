@@ -1,4 +1,6 @@
-use purifex_domain::disk::{Coverage, DiskNav, DiskTab, Part, RawFolder, ScanTree};
+use purifex_domain::disk::{
+    Category, CategoryKind, Class, Coverage, DiskNav, DiskTab, Part, RawFolder, ScanTree,
+};
 use purifex_domain::draw::Op;
 
 use super::*;
@@ -38,6 +40,7 @@ fn done_state() -> DiskState {
         name: name.into(),
         bytes: gb << 30,
         files: 1,
+        marks: 0,
     };
     let tree = ScanTree::build(
         vec![
@@ -61,6 +64,17 @@ fn done_state() -> DiskState {
         seconds: 61,
         tree,
         coverage,
+        categories: vec![Category {
+            kind: CategoryKind::RustBuild,
+            class: Class::Regenerable,
+            bytes: 3 << 30,
+            folders: 1,
+            places: vec![Part {
+                path: r"C:\Games\One".into(),
+                bytes: 3 << 30,
+                rest: false,
+            }],
+        }],
     }))
 }
 
@@ -132,7 +146,7 @@ fn the_folders_open_one_level_at_a_time_with_a_way_back() {
     let at = |path: &[&str]| DiskNav {
         tab: DiskTab::Folders,
         path: names(path),
-        unreadable_open: false,
+        ..DiskNav::default()
     };
     let (_, root) = render(done_state(), at(&[]));
     assert!(root.contains(&into(&["Games"])));
@@ -148,4 +162,25 @@ fn the_folders_open_one_level_at_a_time_with_a_way_back() {
         !games.contains(&into(&["Games", "One"])),
         "a folder with nothing inside is not entered"
     );
+}
+
+#[test]
+fn each_category_says_whose_it_is_and_opens_with_what_removing_it_costs() {
+    let nav = |category| DiskNav {
+        tab: DiskTab::Categories,
+        category,
+        ..DiskNav::default()
+    };
+    let open = Action::BrowseDisk(DiskBrowse::Category(CategoryKind::RustBuild));
+    let (texts, actions) = render(done_state(), nav(None));
+    for wanted in ["Compilaciones de Rust", "Se puede regenerar", "3,0 GB"] {
+        assert!(has(&texts, wanted), "{wanted}: {texts:?}");
+    }
+    assert!(actions.contains(&open));
+    assert!(!has(&texts, "empieza de cero"));
+
+    let (texts, actions) = render(done_state(), nav(Some(CategoryKind::RustBuild)));
+    assert!(has(&texts, "empieza de cero"), "{texts:?}");
+    assert!(has(&texts, "todavía no borra"));
+    assert!(actions.contains(&Action::OpenDiskFolder(names(&["Games", "One"]))));
 }

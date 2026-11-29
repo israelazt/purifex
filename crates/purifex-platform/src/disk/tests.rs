@@ -160,3 +160,22 @@ fn only_the_root_of_a_volume_has_a_size_to_compare_with() {
     assert!(volume.total > volume.free && volume.free > 0);
     assert_eq!(WindowsVolumes.use_of(r"C:\Windows").unwrap(), None);
 }
+
+#[test]
+fn the_walk_notes_the_proof_files_of_each_folder() {
+    use purifex_domain::disk::category::{CACHEDIR_TAG, CARGO_TOML};
+    let scratch = Scratch::new("marks");
+    scratch.file(r"p\Cargo.toml", 10);
+    scratch.file(r"p\target\CACHEDIR.TAG", 10);
+    scratch.file(r"p\target\Cargo.toml.bak", 10);
+    let walked = scratch.walk();
+    let marks = |name: &str| {
+        walked
+            .folders
+            .iter()
+            .find(|f| f.name == name)
+            .unwrap()
+            .marks
+    };
+    assert_eq!((marks("p"), marks("target")), (CARGO_TOML, CACHEDIR_TAG));
+}

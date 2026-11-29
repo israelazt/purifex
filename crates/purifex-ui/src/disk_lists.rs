@@ -1,7 +1,9 @@
 //! The lists of the Disk page: what takes most (partial while the scan goes) and the folders
 //! opened one level at a time.
 
-use purifex_domain::disk::{bytes_text, DiskBrowse, DiskNav, DiskTab, Folder, Part, ScanTree};
+use purifex_domain::disk::{
+    bytes_text, DiskBrowse, DiskNav, DiskReport, DiskTab, Folder, Part, ScanTree,
+};
 use purifex_domain::draw::Rect;
 use purifex_domain::view::Action;
 
@@ -93,10 +95,11 @@ fn inside(folder: &Folder, names: &[String]) -> Vec<Row> {
     rows
 }
 
-/// The two ways of looking and the one that is chosen. Returns its height.
-pub(crate) fn result(c: &mut Canvas, tree: &ScanTree, nav: &DiskNav, area: Rect) -> f32 {
+/// The ways of looking and the one that is chosen. Returns its height.
+pub(crate) fn result(c: &mut Canvas, report: &DiskReport, nav: &DiskNav, area: Rect) -> f32 {
+    let tree = &report.tree;
     let mut y = area.y;
-    y += tabs(c, tree, nav, area);
+    y += tabs(c, report, nav, area);
     let next = Rect::new(area.x, y, area.w, 0.0);
     y += match nav.tab {
         DiskTab::Largest => table(
@@ -107,11 +110,13 @@ pub(crate) fn result(c: &mut Canvas, tree: &ScanTree, nav: &DiskNav, area: Rect)
             next,
         ),
         DiskTab::Folders => folders(c, tree, nav, next),
+        DiskTab::Categories => crate::disk_categories::draw(c, report, nav, next),
     };
     y - area.y
 }
 
-fn tabs(c: &mut Canvas, tree: &ScanTree, nav: &DiskNav, area: Rect) -> f32 {
+fn tabs(c: &mut Canvas, report: &DiskReport, nav: &DiskNav, area: Rect) -> f32 {
+    let tree = &report.tree;
     let mut x = area.x;
     for (tab, label, count) in [
         (
@@ -120,6 +125,11 @@ fn tabs(c: &mut Canvas, tree: &ScanTree, nav: &DiskNav, area: Rect) -> f32 {
             largest(tree, purifex_domain::disk::SHOWN_PARTS).len(),
         ),
         (DiskTab::Folders, "Por carpetas", tree.root.children.len()),
+        (
+            DiskTab::Categories,
+            "Por categoría",
+            report.categories.len(),
+        ),
     ] {
         let spec = Chip {
             label,

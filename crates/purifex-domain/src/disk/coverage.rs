@@ -1,12 +1,12 @@
 //! How much of what the volume says is used the scan explains. What it could not read is
 //! said, never estimated.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::bytes_text;
 
 /// What a volume says of itself.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct VolumeUse {
     pub total: u64,
     pub free: u64,
@@ -18,7 +18,7 @@ impl VolumeUse {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Coverage {
     /// Only when a whole volume was scanned: a folder has nothing to be compared with.
     pub volume: Option<VolumeUse>,

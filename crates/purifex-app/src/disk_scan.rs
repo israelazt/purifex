@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use purifex_domain::disk::{
-    Coverage, DiskProgress, DiskReport, DiskState, DiskWalker, ScanTree, Volumes, WalkWatch,
-    Walked, KEEP_FROM,
+    categorize, Coverage, DiskProgress, DiskReport, DiskState, DiskWalker, ScanTree, Volumes,
+    WalkWatch, Walked, KEEP_FROM,
 };
 
 /// How often the progress is read again: the window asks 20 times a second and would draw
@@ -54,6 +54,8 @@ fn report(
 ) -> Result<DiskReport, String> {
     // Asked after the walk: the nearest to what was just read.
     let volume = volumes.use_of(&root)?;
+    // Before the tree is trimmed: a category counts its small folders too.
+    let categories = categorize(&walked.folders, &volumes.places());
     let tree = ScanTree::build(walked.folders, KEEP_FROM);
     let coverage = Coverage {
         volume,
@@ -70,6 +72,7 @@ fn report(
         seconds: 0,
         tree,
         coverage,
+        categories,
     })
 }
 

@@ -278,7 +278,12 @@ con el PC en uso):
 - **Para 1.6, sin probar:** comparar con 4 hilos o con los hilos en prioridad baja (en 1.1, 4
   hilos tardaron 105 s y 8, 59 s); si no basta, dibujar fuera del hilo que atiende la ventana.
 
-**1.4 queda abierta solo por esta medida.** Decisión: seguir con 1.5 y resolverla en 1.6.
+**1.4 cerrada con una excepción que el autor aceptó (2026-11-28):** usó la página durante los
+análisis y las pausas no le afectaron. **No cumple** la meta de 100 ms; se puede mejorar en 1.6.
+
+**Nuevo orden, aprobado por el autor (2026-11-28):** primero que su IA pueda decir qué se podría
+quitar. 1.5 (categorías) → 2.1 (guardar el análisis) → 5.1 y 5.2 (MCP) → 5.3 (guía y prueba
+real). Después, 2.2, 2.3, el bloque 3 y 1.6. El MCP sigue siendo de solo lectura.
 
 ### 1.5 Categorías
 1. `domain/disk/category.rs`: las reglas como **datos** (nombre, pruebas vecinas o lugar conocido,
@@ -293,6 +298,17 @@ con el PC en uso):
    se decida qué parte se puede limpiar; aquí solo se muestra.
 
 **Hecho cuando:** tests de cada regla, con su parecido que **no** debe coincidir.
+
+**Hecha (2026-11-28).** 13 categorías en `domain/disk/category/`. En C: (solo lectura, GiB):
+máquinas virtuales 64,5 · juegos 54,6 · `node_modules` 26,0 (232 carpetas) · caché de npm 25,6 ·
+compilaciones de Rust 14,1 (4) · pnpm 13,0 · uv 10,6 · emuladores de Android 10,3 · descargas 9,8
+· WinSxS 9,0 · Gradle 8,6 · registro de Cargo 0,6 · datos de Purifex 0,5. La pasada tardó 92,7 s
+(justo después de compilar), con 205 MiB de memoria privada.
+
+- `pnpm` y `uv` cuentan solo su almacén y su caché: al lado hay programas y versiones de Python.
+- Solo el perfil de quien analiza: los lugares conocidos de otras personas no se clasifican.
+- Los bytes de un archivo con varios nombres cuentan en una sola categoría o carpeta, que puede
+  cambiar entre análisis (ver 2.2).
 
 ### 1.6 Que sea rápido y completo
 0. Cerrar la medida pendiente de 1.4: ninguna espera de más de 100 ms durante un análisis (ver

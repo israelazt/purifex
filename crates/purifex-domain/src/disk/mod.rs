@@ -2,18 +2,20 @@
 //! explains. See `docs/DISK_CLEANER_PLAN.md`.
 
 mod browse;
+pub mod category;
 mod coverage;
 mod ports;
 mod progress;
 mod tree;
 
 pub use browse::{DiskBrowse, DiskNav, DiskTab};
+pub use category::{categorize, Category, CategoryKind, Class, Places};
 pub use coverage::{Coverage, VolumeUse};
 pub use ports::{DiskWalker, Volumes, Walked};
 pub use progress::{DiskProgress, WalkWatch};
 pub use tree::{Folder, Part, RawFolder, ScanTree};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Folders smaller than this are added to their parent and not kept by themselves.
 pub const KEEP_FROM: u64 = 64 << 20;
@@ -26,12 +28,14 @@ pub fn bytes_text(bytes: u64) -> String {
 }
 
 /// The result of a scan.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiskReport {
     pub root: String,
     pub seconds: u64,
     pub tree: ScanTree,
     pub coverage: Coverage,
+    /// What the folders are, where there is proof of it.
+    pub categories: Vec<Category>,
 }
 
 impl DiskReport {
@@ -58,10 +62,27 @@ impl DiskReport {
         for part in self.tree.largest(SHOWN_PARTS) {
             let _ = writeln!(out, "{:>10}  {}", bytes_text(part.bytes), part.label());
         }
+        out.push_str(&self.categories_text());
         for note in self.coverage.notes() {
             let _ = writeln!(out, "\n{note}");
         }
         out.trim_end().to_string()
+    }
+
+    fn categories_text(&self) -> String {
+        if self.categories.is_empty() {
+            return String::new();
+        }
+        let mut out = "\nPor categoría (solo lo que se reconoce con prueba):\n".to_string();
+        for c in &self.categories {
+            out.push_str(&format!(
+                "{:>10}  {}  [{}]\n",
+                bytes_text(c.bytes),
+                c.kind.label(),
+                c.class.label()
+            ));
+        }
+        out
     }
 }
 
@@ -95,6 +116,7 @@ mod tests {
             name: name.into(),
             bytes,
             files: 1,
+            marks: 0,
         };
         let tree = ScanTree::build(
             vec![folder(None, r"C:\", 0), folder(Some(0), "Games", 3 << 30)],
@@ -114,6 +136,7 @@ mod tests {
             seconds: 7,
             tree,
             coverage,
+            categories: Vec::new(),
         }
         .to_text();
         for wanted in [

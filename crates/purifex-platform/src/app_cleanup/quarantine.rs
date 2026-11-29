@@ -378,6 +378,31 @@ mod tests {
         let _ = fs::remove_dir_all(&work);
     }
 
+    #[test]
+    fn the_entry_of_an_app_goes_out_by_the_path_the_app_itself_gives_and_comes_back() {
+        // What a forced uninstall removes. A made up entry of the user's own part.
+        let app = InstalledApp {
+            id: format!("HKCU:PurifexTestEntry{}", std::process::id()),
+            name: "Prueba".into(),
+            ..Default::default()
+        };
+        let key = app.registry_key().unwrap();
+        reg(&["add", &key, "/v", "DisplayName", "/d", "Prueba", "/f"]).unwrap();
+        let work = temp("q-entry");
+        let mut store = LocalCleanup::in_dir(work.join("Purifex"));
+        let t = trace(TraceKind::RegistryKey, &key);
+        let removed = store.remove(&t, 1);
+        let gone = reg(&["query", &key]).is_err();
+        let back = removed.as_ref().map(|kept| {
+            store.restore(&entry(1, t.clone(), kept.clone()))?;
+            reg(&["query", &key, "/v", "DisplayName"])
+        });
+        let _ = reg(&["delete", &key, "/f"]);
+        let _ = fs::remove_dir_all(&work);
+        assert!(gone, "{removed:?}");
+        assert_eq!(back, Ok(Ok(())));
+    }
+
     fn value_trace(key: &str, name: &str) -> Trace {
         let mut t = trace(TraceKind::RegistryValue, key);
         t.value = Some(name.into());

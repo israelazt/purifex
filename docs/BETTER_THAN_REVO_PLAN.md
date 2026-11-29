@@ -571,6 +571,15 @@ Lo primero que se nota:
   nada que exija pulsar o ser administrador:** el permiso de M.7, M.12b con una app real, M.13 con
   la Vecina, la barra de M.11 avanzando y la CPU con un indicador girando (puerta de D.6).
   **Pendiente de revisión de Opus:** los cambios sobre lo escrito en U.1, T.6, M.13 y M.9.
+- 2026-11-29 · **Fallo grave visto por el autor** al forzar la Vecina: «no se pudo quitar su
+  entrada del registro: lugar o tamaño no permitido». `InstalledApp::registry_key` da la ruta con
+  nombres largos (`HKEY_LOCAL_MACHINE\…`) y `registry_write` solo aceptaba `HKLM` y `HKCU`: la
+  desinstalación forzada **nunca funcionó con el almacén real** (sus tests usan uno falso), ni
+  «abrir en el editor del registro». Arreglado: acepta también los nombres largos, con las mismas
+  reglas. Test nuevo con el registro real y la ruta que da la propia app (sin el arreglo falla con
+  el mismo mensaje). La Vecina no se había tocado. **Quedan sin hacer:** sin administrador,
+  forzar una app de `HKLM` dirá «requiere administrador» sin ofrecer reiniciar; y el aviso rojo de
+  la página titula «No se pudo leer» también cuando falla una acción.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

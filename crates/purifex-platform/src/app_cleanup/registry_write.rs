@@ -1,7 +1,8 @@
 //! The only place that writes to the registry: read a value exactly (type and bytes),
 //! put one back, delete one value, delete a key with everything under it. Only the
 //! quarantine calls it, always after copying what it is about to remove. It refuses
-//! anything but `HKCU\...` and `HKLM\...` at least two levels deep, whatever it is told.
+//! anything but `HKCU\...` and `HKLM\...` (or their long names) at least two levels deep,
+//! whatever it is told.
 
 use windows::core::HSTRING;
 use windows::Win32::Foundation::{
@@ -77,8 +78,9 @@ impl RawValue {
 fn split(path: &str) -> Result<(HKEY, &str), RegError> {
     let (hive, sub) = path.split_once('\\').ok_or(RegError::Refused)?;
     let root = match hive {
-        "HKCU" => HKEY_CURRENT_USER,
-        "HKLM" => HKEY_LOCAL_MACHINE,
+        // The long names are how an app's own entry and the registry editor write them.
+        "HKCU" | "HKEY_CURRENT_USER" => HKEY_CURRENT_USER,
+        "HKLM" | "HKEY_LOCAL_MACHINE" => HKEY_LOCAL_MACHINE,
         _ => return Err(RegError::Refused),
     };
     let parts: Vec<&str> = sub.split('\\').collect();
@@ -279,6 +281,8 @@ mod tests {
             r"HKLM",
             r"HKCU",
             r"HKCR\Software\X",
+            r"HKEY_CURRENT_USER\Software",
+            r"HKEY_USERS\S-1\X",
             r"HKCU\Software\..\X",
             r"HKCU\Software\\X",
             r"C:\x\y",

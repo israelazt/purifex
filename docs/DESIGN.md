@@ -124,4 +124,4 @@ Ventanas modales dibujadas por la propia interfaz (`crates/purifex-ui/src/dialog
 
 - **Aparecen y se van animados** (190 ms): el fondo se atenúa y la ventana se funde y sube 18 unidades. Al cerrarse se siguen dibujando desde la última vista mientras se desvanecen. Con «Mostrar animaciones» apagado en Windows, aparecen y desaparecen al instante.
 - **Modales de verdad:** con uno abierto, nada de lo que hay debajo responde (clics, rueda, teclas, hover). Solo responden sus botones. `Escape` lo cancela. Un clic fuera no lo cierra.
-- **Qué muestran** lo decide el modelo (`dialog::view`): ¿Desinstalar X?, la lista de restos con casillas, y la confirmación de «Eliminar todo rastro» / «Eliminar marcados». Las confirmaciones de Arreglos siguen en línea (pendiente de pasar a diálogo).
+- **Qué muestran** lo decide el modelo (`dialog::view`): la pregunta de desinstalar (lo que va a pasar, en cuatro líneas), los pasos del asistente y la lista de restos con casillas y un solo botón, «Quitar N restos», sin segunda pregunta. Las confirmaciones de Arreglos siguen en línea (pendiente de pasar a diálogo).

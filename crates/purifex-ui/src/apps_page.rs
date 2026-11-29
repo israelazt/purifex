@@ -45,6 +45,22 @@ pub(crate) fn info(c: &mut Canvas, area: Rect, text: &str) -> f32 {
     h + 16.0
 }
 
+/// What the last action said and the panel of what the app uninstalled left. While the window
+/// of the way is open it says both itself, and the page behind it does not compete.
+fn way_notices(c: &mut Canvas, m: &Model, area: Rect, top: f32) -> f32 {
+    if m.wizard.is_some() {
+        return 0.0;
+    }
+    let mut y = top;
+    if let Some(text) = &m.message {
+        y += info(c, Rect::new(area.x, y, area.w, 0.0), text);
+    }
+    if let Some(name) = &m.uninstalled {
+        y += cleanup_panel(c, m, name, area, y);
+    }
+    y - top
+}
+
 /// The panel of the app uninstalled from here (or seen to disappear): look for what it
 /// left, and open the window with the list.
 fn cleanup_panel(c: &mut Canvas, m: &Model, name: &str, area: Rect, y: f32) -> f32 {
@@ -315,12 +331,7 @@ pub fn draw(c: &mut Canvas, m: &Model, area: Rect) -> f32 {
         }
         return y - area.y;
     }
-    if let Some(text) = &m.message {
-        y += info(c, Rect::new(area.x, y, area.w, 0.0), text);
-    }
-    if let Some(name) = &m.uninstalled {
-        y += cleanup_panel(c, m, name, area, y);
-    }
+    y += way_notices(c, m, area, y);
     y += batch_panel(c, m, area, y);
     y += monitor_panel(c, m, area, y);
     y += running_panel(c, m, area, y);
@@ -614,6 +625,30 @@ mod tests {
             !actions.iter().any(|a| matches!(a, Action::FindTraces(_))),
             "too short to search safely"
         );
+    }
+
+    #[test]
+    fn while_the_window_of_the_way_is_open_the_page_does_not_repeat_it() {
+        let mut m = model();
+        m.message = Some("Se abrió el desinstalador de Zed.".into());
+        m.uninstalled = Some("Zed".into());
+        m.waiting = true;
+        m.wizard = Some(purifex_domain::view::Wizard::new("Zed"));
+        let (texts, actions) = render(&m);
+        let said = |texts: &[String]| {
+            let all = texts.join(" ");
+            (
+                all.contains("Se abrió el desinstalador"),
+                all.contains("Restos de Zed"),
+            )
+        };
+        assert_eq!(said(&texts), (false, false));
+        assert!(!actions.contains(&Action::StopWaiting));
+        // Hidden, both are back, with the way to stop waiting.
+        m.wizard = None;
+        let (texts, actions) = render(&m);
+        assert_eq!(said(&texts), (true, true));
+        assert!(actions.contains(&Action::StopWaiting));
     }
 
     #[test]

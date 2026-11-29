@@ -1,6 +1,6 @@
 # Purifex · Desinstalar mejor que Revo (plan, 2026-11-24)
 
-> Estado: **en marcha** (M.0b y M.1–M.6 hechas). Lo ejecuta Sonnet, tarea a tarea; Opus prueba y
+> Estado: **en marcha** (M.0b, M.1–M.14 y U.1 hechas; faltan las pruebas del autor, M.0 y M.15). Lo ejecuta Sonnet, tarea a tarea; Opus prueba y
 > revisa. **Todas las decisiones están tomadas** (2026-11-28, ver «Decisiones»). Lo que toca ahora
 > está en «Para el 2026-11-29», al final, y **manda sobre «Orden y dependencias»**. Este plan **manda sobre el orden** de `UNINSTALL_UX_PLAN.md`: las tareas de
 > aquel que se usan (A.5b, A.7, D.1–D.5, B.1, E.1) se ejecutan cuando este plan lo dice, con los
@@ -562,6 +562,15 @@ Lo primero que se nota:
   `wizard done` revisada.
 - 2026-11-29 · M.14, primera parte (B.1): todos los pasos del asistente miden 900, con una sola
   constante y un test que los recorre.
+- 2026-11-29 · M.14, segunda parte (U8): con el asistente abierto, la página de Apps no dibuja el
+  aviso ni el panel «Restos de …»; al ocultarlo vuelven, con «Dejar de esperar». Capturas de los
+  siete pasos revisadas juntas.
+- 2026-11-29 · **La tabla de «Lo hace Sonnet» está hecha** (U.1 a M.14), una tarea por commit
+  (M.14 en dos). `tools/check.ps1` en verde en cada una. Queda lo del autor: la pausa con Fex
+  Sonda, M.0, M.15 con P.1–P.3 y las pasadas como administrador. **Sin probar en la ventana real
+  nada que exija pulsar o ser administrador:** el permiso de M.7, M.12b con una app real, M.13 con
+  la Vecina, la barra de M.11 avanzando y la CPU con un indicador girando (puerta de D.6).
+  **Pendiente de revisión de Opus:** los cambios sobre lo escrito en U.1, T.6, M.13 y M.9.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

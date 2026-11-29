@@ -134,6 +134,51 @@ y espacio libre), `DiskSnapshots` (guardar, listar y leer fotos) y, en el bloque
 de 1.6. **Puertas:** si (b) no da identificadores fiables, o si contar cada archivo una vez pasa de
 **200 MB** de memoria máxima en C:, tarea nueva antes de seguir.
 
+#### Resultado de 1.1 (2026-11-28, sin administrador)
+
+**Carpeta de prueba:**
+
+- Los dos nombres de un enlace duro traen el mismo identificador. La junction no se siguió y la
+  ruta de 437 caracteres se recorrió.
+- En el archivo disperso y en los de compresión NTFS, el tamaño asignado de la entrada coincide
+  con `GetCompressedFileSizeW`.
+- **Compresión WOF:** la entrada dice 0 y la consulta por archivo da 274 432 bytes.
+- **Enlaces duros:** la entrada de un nombre puede estar atrasada. Tras ampliar el archivo, un
+  nombre daba 2 101 248 bytes y el otro 4 096, hasta que se abrió el segundo.
+
+**C: completo** (unos 4,86 millones de archivos, 828 709 carpetas, 590 ilegibles, 32 080 enlaces
+no seguidos, ningún archivo solo en la nube). Una pasada por fila, en este orden:
+
+| Forma | Hilos | Identificadores | Segundos | Memoria privada máxima |
+|---|---|---|---|---|
+| (b) | 8 | no se recuerdan | 126,8 | 28 MiB |
+| (b) | 1 | no se recuerdan | 251,3 | 22 MiB |
+| (b) | 4 | no se recuerdan | 105,4 | 25 MiB |
+| (b) | 8 | no se recuerdan | 58,7 | 30 MiB |
+| (a) `std::fs`, sin tamaño en disco | 8 | no tiene | 55,0 | 18 MiB |
+| (b) | 8 | `HashSet` | 60,1 | 132 MiB |
+| (b) | 8 | `Vec` (solo cuenta repetidos, no sus bytes) | 53,4 | 117 MiB |
+| (b) | 8 | `Vec` con bytes y carpeta (`records`) | 60,9 | 311 MiB |
+| (b) | 8 | `HashSet` y consulta de los archivos con 0 | 59,1 | 130 MiB |
+
+- **En disco:** 421,89 GiB antes de descontar. Hay 728 524 nombres repetidos, **29,93 GiB**.
+  La consulta de los 1 404 archivos con contenido y 0 asignado añade **0,29 GiB**.
+- **Sin explicar:** 430,18 GiB usados según el volumen, 392,25 GiB medidos, **37,9 GiB** sin
+  explicar. Esta prueba no dice qué son.
+- **Entradas atrasadas:** en 4 592 repeticiones los dos nombres dan tamaños distintos. Contar
+  uno u otro cambió el total repetido en 0,01 GiB.
+- **En frío: no medido.** El PC no se reinició antes de la primera pasada; sus 126,8 s pudieron
+  tener parte de la caché. No sirve como cifra en frío.
+
+**Forma elegida:** (b), 8 hilos, `HashSet<u64>` por volumen (cumple la puerta de 200 MB) y
+consulta por archivo cuando una entrada con 4 096 bytes o más dice 0 en disco. `records` pasa de
+la puerta. Para saber a qué carpeta restar un repetido no hace falta: con el `HashSet`, los bytes
+cuentan en la primera carpeta que llega. Con varios hilos, esa carpeta **puede cambiar entre
+análisis**; 1.2 o 2.2 tienen que resolverlo antes de comparar fotos.
+
+**Meta de tiempo para 1.6:** analizar este C: sin administrador en **90 s o menos** con la caché
+caliente. En frío no hay meta hasta medirlo.
+
 ### 1.2 Dominio: el árbol y su cobertura
 1. `domain/disk/{mod,tree,coverage,ports}.rs`: `ScanTree`, `Coverage`, y los puertos `DiskWalker`
    y `Volumes`.

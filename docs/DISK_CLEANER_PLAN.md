@@ -256,7 +256,29 @@ muestra ninguna espera de más de 100 ms. La cifra va al commit.
   memoria privada. Mismo margen que en 1.3.
 - Capturas con `ui_states disk` (resultado, analizando, por carpetas y sin leer), con datos
   inventados.
-- **Falta:** `tools/respond.ps1` durante un análisis real, sin esperas de más de 100 ms.
+- **`tools/respond.ps1` no pasa:** en 180 s con un análisis real, 5 esperas de más de 100 ms
+  (1057, 565, 435, 353 y 341 ms), todas durante el análisis. En cada tramo de 5 s, el 99 % de las
+  respuestas tardó menos de 6 ms. El autor usó la página y la vio bien.
+
+**Dónde están las pausas** (registros temporales en la ventana, no subidos; una pasada por fila,
+con el PC en uso):
+
+| Versión de prueba | Pausas durante el análisis |
+|---|---|
+| 1.4 | 4, de 296 a 1637 ms, al **preparar** la imagen (175–178 elementos) |
+| 1.4, midiendo cada texto | 4, de 325 a 1281 ms: casi todo, **medir la línea del contador** |
+| El contador sin medirlo | Pasan a medir los **tamaños que cambian** (395–1364 ms) y a **dibujar y presentar** (143–723 ms) |
+| Contador y tamaños en la otra letra y sin medir | Ninguna al preparar; 5 al **dibujar y presentar** (185–1543 ms) |
+
+- Quitar mediciones y cambiar de letra **solo mueve la pausa**: ese cambio se deshizo.
+- Consultar el avance no llegó a 60 ms en ninguna pasada durante un análisis.
+- **Causa: no demostrada.** Sin separar dentro de «dibujar y presentar» (componer textos,
+  Direct2D, presentar) no se sabe qué espera. Que sea la carga del análisis sobre el PC es una
+  hipótesis.
+- **Para 1.6, sin probar:** comparar con 4 hilos o con los hilos en prioridad baja (en 1.1, 4
+  hilos tardaron 105 s y 8, 59 s); si no basta, dibujar fuera del hilo que atiende la ventana.
+
+**1.4 queda abierta solo por esta medida.** Decisión: seguir con 1.5 y resolverla en 1.6.
 
 ### 1.5 Categorías
 1. `domain/disk/category.rs`: las reglas como **datos** (nombre, pruebas vecinas o lugar conocido,
@@ -273,6 +295,8 @@ muestra ninguna espera de más de 100 ms. La cifra va al commit.
 **Hecho cuando:** tests de cada regla, con su parecido que **no** debe coincidir.
 
 ### 1.6 Que sea rápido y completo
+0. Cerrar la medida pendiente de 1.4: ninguna espera de más de 100 ms durante un análisis (ver
+   «Dónde están las pausas»).
 1. Ajustar hilos, memoria y recorte hasta la meta fijada en 1.1.
 2. Medir con y sin administrador y anotar cuánto baja «sin explicar».
 3. Instantáneas de volumen: solo como administrador, leer su tamaño (candidato:

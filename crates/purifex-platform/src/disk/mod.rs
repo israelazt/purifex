@@ -1,5 +1,6 @@
 //! The disk: walking its folders and asking a volume how full it is. It only reads.
 
+mod snapshots;
 mod walker;
 mod win;
 
@@ -10,6 +11,7 @@ use std::path::Path;
 
 use purifex_domain::disk::{Places, VolumeUse, Volumes};
 
+pub use snapshots::LocalDiskSnapshots;
 pub use walker::WindowsDiskWalker;
 
 pub struct WindowsVolumes;

@@ -6,9 +6,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use purifex_domain::disk::{
-    categorize, Coverage, DiskProgress, DiskReport, DiskState, DiskWalker, ScanTree, Volumes,
-    WalkWatch, Walked, KEEP_FROM,
+    categorize, Coverage, DiskProgress, DiskReport, DiskSnapshots, DiskState, DiskWalker, ScanTree,
+    Stored, Volumes, WalkWatch, Walked, KEEP_FROM,
 };
+use purifex_domain::log_warn;
 
 /// How often the progress is read again: the window asks 20 times a second and would draw
 /// again each time the current folder changed.
@@ -44,6 +45,19 @@ impl Running {
 pub struct DiskScans {
     source: Option<(Arc<dyn DiskWalker>, Arc<dyn Volumes>)>,
     running: Option<Running>,
+    /// Where each complete scan is kept (nowhere until given).
+    store: Option<Arc<dyn DiskSnapshots>>,
+}
+
+/// Keeps a complete scan; one that cannot be kept still is shown, and says why.
+fn keep(report: &mut DiskReport, store: Option<&dyn DiskSnapshots>) {
+    let Some(store) = store else {
+        return;
+    };
+    if let Err(why) = store.save(report) {
+        log_warn!("análisis sin guardar: {why}");
+        report.coverage.not_saved = Some(why);
+    }
 }
 
 fn report(
@@ -66,6 +80,7 @@ fn report(
         repeated_names: walked.repeated_names,
         repeated_bytes: walked.repeated_bytes,
         as_admin,
+        not_saved: None,
     };
     Ok(DiskReport {
         root,
@@ -81,7 +96,22 @@ impl DiskScans {
         Self {
             source: Some((walker, volumes)),
             running: None,
+            store: None,
         }
+    }
+
+    pub fn with_store(mut self, store: Arc<dyn DiskSnapshots>) -> Self {
+        self.store = Some(store);
+        self
+    }
+
+    /// The last kept scan of a whole disk. It reads what was kept: it never scans.
+    pub fn latest(&self) -> Result<(Stored, u64), String> {
+        let store = self
+            .store
+            .as_ref()
+            .ok_or("esta versión no guarda los análisis")?;
+        Ok((store.latest()?, store.now()))
     }
 
     /// Starts a scan of `root` (the disk of the system when not given), unless one is going.
@@ -98,6 +128,7 @@ impl DiskScans {
         let seen = watch.clone();
         let started = Instant::now();
         let (send, result) = channel();
+        let store = self.store.clone();
         std::thread::Builder::new()
             .name("disk-scan".into())
             .spawn(move || {
@@ -106,6 +137,7 @@ impl DiskScans {
                         .map(|w| {
                             report(root, w, volumes.as_ref(), as_admin).map(|mut r| {
                                 r.seconds = started.elapsed().as_secs();
+                                keep(&mut r, store.as_deref());
                                 Box::new(r)
                             })
                         })
@@ -153,7 +185,41 @@ impl DiskScans {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{FakeDisk, FakeVolumes};
+    use crate::testing::{FakeDisk, FakeSnapshots, FakeVolumes};
+
+    #[test]
+    fn a_complete_scan_is_kept_and_a_cancelled_one_is_not() {
+        let store = Arc::new(FakeSnapshots::default());
+        let walker = Arc::new(FakeDisk::default());
+        let mut scans = DiskScans::new(walker, Arc::new(FakeVolumes)).with_store(store.clone());
+        scans.start(None, false).unwrap();
+        assert!(matches!(finished(&mut scans), DiskState::Done(_)));
+        let (stored, _) = scans.latest().unwrap();
+        assert_eq!(stored.snapshot.unwrap().report.root, r"C:\");
+
+        let walker = Arc::new(FakeDisk::waiting());
+        let mut scans = DiskScans::new(walker, Arc::new(FakeVolumes)).with_store(store.clone());
+        scans.start(None, false).unwrap();
+        scans.cancel();
+        assert_eq!(finished(&mut scans), DiskState::Cancelled);
+        assert_eq!(store.saved(), 1);
+    }
+
+    #[test]
+    fn a_scan_that_cannot_be_kept_is_still_shown_and_says_why() {
+        let store = Arc::new(FakeSnapshots::refusing("disco lleno"));
+        let walker = Arc::new(FakeDisk::default());
+        let mut scans = DiskScans::new(walker, Arc::new(FakeVolumes)).with_store(store);
+        scans.start(None, false).unwrap();
+        let DiskState::Done(report) = finished(&mut scans) else {
+            panic!("not done")
+        };
+        assert!(report
+            .coverage
+            .notes()
+            .iter()
+            .any(|n| n.contains("disco lleno")));
+    }
 
     fn finished(scans: &mut DiskScans) -> DiskState {
         let end = Instant::now() + Duration::from_secs(5);

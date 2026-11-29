@@ -34,6 +34,9 @@ pub struct Coverage {
     pub repeated_names: u64,
     pub repeated_bytes: u64,
     pub as_admin: bool,
+    /// Why this scan could not be kept, if it could not. Not part of what is kept.
+    #[serde(skip)]
+    pub not_saved: Option<String>,
 }
 
 impl Coverage {
@@ -88,6 +91,11 @@ impl Coverage {
         }
         if !self.as_admin {
             notes.push("Se analizó sin permisos de administrador.".into());
+        }
+        if let Some(why) = &self.not_saved {
+            notes.push(format!(
+                "No se pudo guardar este análisis ({why}): tu IA verá uno anterior o ninguno."
+            ));
         }
         notes
     }

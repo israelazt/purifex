@@ -76,7 +76,7 @@ pub use candidates_file::JsonlCandidates;
 #[cfg(windows)]
 pub use clock::SystemClock;
 #[cfg(windows)]
-pub use disk::{WindowsDiskWalker, WindowsVolumes};
+pub use disk::{LocalDiskSnapshots, WindowsDiskWalker, WindowsVolumes};
 #[cfg(windows)]
 pub use elevation::WindowsElevation;
 #[cfg(windows)]

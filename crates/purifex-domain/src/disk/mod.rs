@@ -6,6 +6,7 @@ pub mod category;
 mod coverage;
 mod ports;
 mod progress;
+mod snapshot;
 mod tree;
 
 pub use browse::{DiskBrowse, DiskNav, DiskTab};
@@ -13,6 +14,7 @@ pub use category::{categorize, Category, CategoryKind, Class, Places};
 pub use coverage::{Coverage, VolumeUse};
 pub use ports::{DiskWalker, Volumes, Walked};
 pub use progress::{DiskProgress, WalkWatch};
+pub use snapshot::{age_text, DiskSnapshots, Snapshot, Stored, SNAPSHOTS_KEPT, SNAPSHOT_FORMAT};
 pub use tree::{Folder, Part, RawFolder, ScanTree};
 
 use serde::{Deserialize, Serialize};

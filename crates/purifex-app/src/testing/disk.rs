@@ -3,7 +3,10 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
-use purifex_domain::disk::{DiskWalker, Places, RawFolder, VolumeUse, Volumes, WalkWatch, Walked};
+use purifex_domain::disk::{
+    DiskReport, DiskSnapshots, DiskWalker, Places, RawFolder, Snapshot, Stored, VolumeUse, Volumes,
+    WalkWatch, Walked,
+};
 
 #[derive(Default)]
 pub struct FakeDisk {
@@ -89,5 +92,49 @@ impl Volumes for FakeVolumes {
             total: 2 * Self::USED,
             free: Self::USED,
         }))
+    }
+}
+
+/// Kept scans in memory.
+#[derive(Default)]
+pub struct FakeSnapshots {
+    kept: Mutex<Vec<Snapshot>>,
+    refusal: Option<String>,
+}
+
+impl FakeSnapshots {
+    pub fn refusing(why: &str) -> Self {
+        Self {
+            refusal: Some(why.into()),
+            ..Self::default()
+        }
+    }
+
+    pub fn saved(&self) -> usize {
+        self.kept.lock().unwrap().len()
+    }
+}
+
+impl DiskSnapshots for FakeSnapshots {
+    fn save(&self, report: &DiskReport) -> Result<(), String> {
+        if let Some(why) = &self.refusal {
+            return Err(why.clone());
+        }
+        self.kept.lock().unwrap().push(Snapshot {
+            taken: 1000,
+            report: report.clone(),
+        });
+        Ok(())
+    }
+
+    fn latest(&self) -> Result<Stored, String> {
+        Ok(Stored {
+            snapshot: self.kept.lock().unwrap().last().cloned(),
+            ignored: 0,
+        })
+    }
+
+    fn now(&self) -> u64 {
+        8200
     }
 }

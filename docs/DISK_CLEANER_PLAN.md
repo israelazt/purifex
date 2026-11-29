@@ -334,6 +334,12 @@ totales se explican (enlaces duros incluidos) y el tiempo cumple la meta. Pausa 
 **Hecho cuando:** ida y vuelta idéntica en test; una foto dañada o de versión desconocida se
 ignora con aviso; el tamaño real está anotado.
 
+**Hecha (2026-11-28).** `%LOCALAPPDATA%\Purifex\disk\scan-<segundos>.json`. Ida y vuelta
+idéntica en test; una foto dañada o de otra versión se ignora con aviso en el registro; solo se
+borran archivos con ese nombre; si guardar falla, el resultado se ve igual y lo dice. Los
+análisis de una carpeta se guardan, pero «el último» es siempre uno del disco entero. Tamaño
+real: ver la prueba de 5.2.
+
 ### 2.2 Comparar (puro)
 1. `domain/disk/changes.rs`: dado antes y después, devolver las carpetas **más profundas que
    explican** cada cambio, no toda la cadena de padres.

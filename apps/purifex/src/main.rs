@@ -116,6 +116,9 @@ fn disk_scans() -> purifex_app::DiskScans {
         std::sync::Arc::new(purifex_platform::WindowsDiskWalker),
         std::sync::Arc::new(purifex_platform::WindowsVolumes),
     )
+    .with_store(std::sync::Arc::new(
+        purifex_platform::LocalDiskSnapshots::new(),
+    ))
 }
 
 /// The MCP server: it talks over the standard input and output until the client leaves.

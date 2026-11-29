@@ -1,7 +1,7 @@
 //! Fakes of the ports, for the tests of this crate.
 
 mod disk;
-pub use disk::{FakeDisk, FakeVolumes};
+pub use disk::{FakeDisk, FakeSnapshots, FakeVolumes};
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

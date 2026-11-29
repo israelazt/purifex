@@ -350,7 +350,7 @@ mod states {
                 free: 180 << 30,
             }),
             measured: tree.bytes(),
-            unreadable: vec![String::new(); 590],
+            unreadable: vec![r"C:\ProgramData\Ejemplo sin permiso".into(); 590],
             links: 32_080,
             repeated_names: 728_524,
             repeated_bytes: 30 << 30,
@@ -364,18 +364,42 @@ mod states {
         }
     }
 
-    /// The Disk page with a made-up result (`done`), while it scans (`scanning`) or before
-    /// anything is asked (`ask`).
+    /// A scan half way.
+    fn disk_progress() -> purifex_domain::disk::DiskProgress {
+        use purifex_domain::disk::Part;
+        let part = |path: &str, gb: u64| Part {
+            path: path.into(),
+            bytes: gb << 30,
+            rest: false,
+        };
+        purifex_domain::disk::DiskProgress {
+            files: 1_204_331,
+            bytes: 96 << 30,
+            seconds: 17,
+            current: r"C:\Program Files\Ejemplo\una carpeta bastante honda\dentro\de otra".into(),
+            largest: vec![
+                part(r"C:\Program Files\Ejemplo", 41),
+                part(r"C:\Users\yo", 33),
+                part(r"C:\Windows\System32", 8),
+            ],
+        }
+    }
+
+    /// The Disk page with a made-up result (`done`), while it scans (`scanning`), inside a
+    /// folder (`folders`), with the unreadable ones (`unreadable`) or before asking (`ask`).
     fn disk_state(mut model: Model, step: &str) -> Model {
-        use purifex_domain::disk::DiskState;
+        use purifex_domain::disk::{DiskBrowse, DiskState};
         model.page = Page::Disk;
+        match step {
+            "folders" => model
+                .disk_nav
+                .apply(DiskBrowse::Into(vec!["Users".into(), "yo".into()])),
+            "unreadable" => model.disk_nav.apply(DiskBrowse::ToggleUnreadable),
+            _ => {}
+        }
         model.disk = match step {
             "ask" => DiskState::NotAsked,
-            "scanning" => DiskState::Scanning {
-                files: 1_204_331,
-                bytes: 96 << 30,
-                seconds: 17,
-            },
+            "scanning" => DiskState::Scanning(disk_progress()),
             _ => DiskState::Done(Box::new(disk_report())),
         };
         model

@@ -52,17 +52,11 @@ fn on_disk(path: &Path) -> u64 {
     win::size_on_disk(path).unwrap()
 }
 
-#[test]
-fn each_file_counts_once_with_what_it_takes_on_disk_and_a_junction_is_not_followed() {
-    let scratch = Scratch::new("cases");
-    let linked = scratch.file(r"ainked.bin", MIB);
-    std::fs::create_dir_all(scratch.0.join("b")).unwrap();
-    std::fs::hard_link(&linked, scratch.0.join(r"bother_name.bin")).unwrap();
-
+/// A sparse file, one compressed by NTFS and one compressed the way Windows compresses itself.
+fn files_that_take_less(scratch: &Scratch) -> [PathBuf; 3] {
     let sparse = scratch.0.join("sparse.bin");
     std::fs::write(&sparse, b"").unwrap();
-    let sparse_text = sparse.to_str().unwrap();
-    run("fsutil", &["sparse", "setflag", sparse_text]);
+    run("fsutil", &["sparse", "setflag", sparse.to_str().unwrap()]);
     let file = std::fs::OpenOptions::new()
         .write(true)
         .open(&sparse)
@@ -74,9 +68,20 @@ fn each_file_counts_once_with_what_it_takes_on_disk_and_a_junction_is_not_follow
     run("compact", &["/c", compressed.to_str().unwrap()]);
     let wof = scratch.file("wof.bin", MIB);
     run("compact", &["/c", "/exe:xpress4k", wof.to_str().unwrap()]);
+    [sparse, compressed, wof]
+}
+
+#[test]
+fn each_file_counts_once_with_what_it_takes_on_disk_and_a_junction_is_not_followed() {
+    let scratch = Scratch::new("cases");
+    let linked = scratch.file(r"a\linked.bin", MIB);
+    std::fs::create_dir_all(scratch.0.join("b")).unwrap();
+    std::fs::hard_link(&linked, scratch.0.join(r"b\other_name.bin")).unwrap();
+
+    let [sparse, compressed, wof] = files_that_take_less(&scratch);
 
     // A junction to a folder with a file: following it would count that file twice.
-    let target = scratch.file(r"targetinside.bin", MIB);
+    let target = scratch.file(r"target\inside.bin", MIB);
     let junction = scratch.0.join("junction");
     run(
         "cmd",
@@ -94,7 +99,12 @@ fn each_file_counts_once_with_what_it_takes_on_disk_and_a_junction_is_not_follow
     std::fs::create_dir_all(&deep).unwrap();
     std::fs::write(deep.join("deep.bin"), vec![7u8; MIB]).unwrap();
 
+    assert_eq!(target.parent(), Some(scratch.0.join("target").as_path()));
+
     let walked = scratch.walk();
+    for folder in ["a", "b", "target"] {
+        assert!(walked.folders.iter().any(|f| f.name == folder), "{folder}");
+    }
     let expected: u64 = [&linked, &sparse, &compressed, &wof, &target]
         .iter()
         .map(|p| on_disk(p))
@@ -114,12 +124,20 @@ fn each_file_counts_once_with_what_it_takes_on_disk_and_a_junction_is_not_follow
 #[test]
 fn the_progress_is_told_and_a_cancelled_walk_gives_nothing() {
     let scratch = Scratch::new("watch");
-    scratch.file(r"aone.bin", 65_536);
+    scratch.file(r"a\one.bin", 65_536);
     scratch.file("two.bin", 65_536);
     let watch = WalkWatch::default();
     let root = scratch.0.to_str().unwrap();
     WindowsDiskWalker.walk(root, &watch).unwrap().unwrap();
-    assert_eq!(watch.counted(), (2, 131_072));
+    let told = watch.progress(5, 0);
+    assert_eq!((told.files, told.bytes), (2, 131_072));
+    // What is under a folder near the root counts in it, and the loose file in the root.
+    let places: Vec<_> = told.largest.iter().map(|p| p.bytes).collect();
+    assert_eq!(places, [65_536, 65_536]);
+    assert!(
+        told.largest.iter().any(|p| p.path.ends_with(r"\a")),
+        "{told:?}"
+    );
 
     let watch = WalkWatch::default();
     watch.cancel();

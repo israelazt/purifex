@@ -49,7 +49,7 @@ impl DiskWalker for FakeDisk {
             }
             std::thread::sleep(Duration::from_millis(1));
         }
-        watch.add(2, Self::BYTES);
+        watch.add("Games", "Games", 2, Self::BYTES);
         let folder = |parent, name: &str, bytes| RawFolder {
             parent,
             name: name.into(),

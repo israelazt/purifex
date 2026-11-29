@@ -100,6 +100,8 @@ impl Core {
             Action::SearchUpdates => self.search_updates(),
             Action::ScanDisk => self.disk_scan_asked(),
             Action::CancelDiskScan => self.disk_scan_cancelled(),
+            Action::BrowseDisk(change) => self.model.disk_nav.apply(change),
+            Action::OpenDiskFolder(names) => self.disk_folder_opened(&names),
             Action::OpenPage(url) => self.open_page(&url),
             Action::AskUninstall(id) => self.ask(Confirm::Uninstall(id)),
             Action::AskClean(name) => self.ask(Confirm::Clean(name)),

@@ -1,12 +1,16 @@
 //! What takes the room of a disk: the tree of folders of a scan and how much of the volume it
 //! explains. See `docs/DISK_CLEANER_PLAN.md`.
 
+mod browse;
 mod coverage;
 mod ports;
+mod progress;
 mod tree;
 
+pub use browse::{DiskBrowse, DiskNav, DiskTab};
 pub use coverage::{Coverage, VolumeUse};
-pub use ports::{DiskWalker, Volumes, WalkWatch, Walked};
+pub use ports::{DiskWalker, Volumes, Walked};
+pub use progress::{DiskProgress, WalkWatch};
 pub use tree::{Folder, Part, RawFolder, ScanTree};
 
 use serde::Serialize;
@@ -67,11 +71,7 @@ pub enum DiskState {
     /// Nothing has been asked: a scan is never started on its own.
     #[default]
     NotAsked,
-    Scanning {
-        files: u64,
-        bytes: u64,
-        seconds: u64,
-    },
+    Scanning(DiskProgress),
     /// The person stopped it: a half scan is not shown.
     Cancelled,
     Done(Box<DiskReport>),
@@ -80,7 +80,7 @@ pub enum DiskState {
 
 impl DiskState {
     pub fn is_scanning(&self) -> bool {
-        matches!(self, Self::Scanning { .. })
+        matches!(self, Self::Scanning(_))
     }
 }
 

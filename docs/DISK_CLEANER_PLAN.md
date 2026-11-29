@@ -225,8 +225,12 @@ pasadas seguidas.
   1.1 era solo para contar una vez cada archivo (132 MiB en la sonda). 1.6 tiene que decidir un
   límite para el total.
 - Capturas de la página (sin preguntar, analizando y con resultado) revisadas; la del resultado
-  usa datos inventados. **Sin probar:** pulsar el botón en la ventana real y
-  `tools/respond.ps1` durante un análisis (1.4).
+  usa datos inventados. El autor pulsó después el botón en la ventana real: funciona y tardó
+  cerca de un minuto.
+- **Corrección (en 1.4):** el test del lector que se subió con la 1.3 había perdido las barras de
+  sus rutas: no creaba subcarpetas y la junction apuntaba a la raíz de la prueba. Pasaba, pero
+  probaba menos de lo escrito arriba. Corregido, comprueba que las carpetas existen y sigue en
+  verde sin cambiar el lector.
 - «Cancelar» ya está (el servicio lo pedía); 1.4 lo daba por hacer.
 
 ### 1.4 La página «Disco» completa
@@ -239,6 +243,20 @@ pasadas seguidas.
 
 **Hecho cuando:** capturas con `ui_states`, y durante un análisis real `tools/respond.ps1` no
 muestra ninguna espera de más de 100 ms. La cifra va al commit.
+
+**Estado (2026-11-28): hecho el código; falta una medida para cerrarla.**
+
+- Mientras analiza: la carpeta leída y las 10 carpetas mayores hasta ahora (a dos niveles de la
+  raíz, sin contar nada dos veces), marcadas «Parcial». Se refresca 4 veces por segundo.
+- Al terminar: barra de usado y libre, «Lo que más ocupa» (con «Ver dentro») y «Por carpetas»
+  (nivel a nivel, con vuelta atrás). «Abrir carpeta» solo abre carpetas del análisis en pantalla.
+- Las carpetas sin leer se ven al pulsar: las primeras 200 y cuántas más hay; todas, en
+  `purifex disk scan --json`.
+- C: con el avance parcial, tres pasadas de consola: 96,1 s, 54,2 s y 66,1 s; hasta 217 MiB de
+  memoria privada. Mismo margen que en 1.3.
+- Capturas con `ui_states disk` (resultado, analizando, por carpetas y sin leer), con datos
+  inventados.
+- **Falta:** `tools/respond.ps1` durante un análisis real, sin esperas de más de 100 ms.
 
 ### 1.5 Categorías
 1. `domain/disk/category.rs`: las reglas como **datos** (nombre, pruebas vecinas o lugar conocido,

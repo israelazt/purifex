@@ -58,7 +58,7 @@ pub struct ScanTree {
     pub root: Folder,
 }
 
-fn join(base: &str, name: &str) -> String {
+pub(super) fn join(base: &str, name: &str) -> String {
     format!("{}\\{name}", base.trim_end_matches('\\'))
 }
 

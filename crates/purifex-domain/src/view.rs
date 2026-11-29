@@ -223,6 +223,8 @@ pub struct Model {
     pub wizard: Option<Wizard>,
     /// The scan of the disk (only when the person asks).
     pub disk: crate::disk::DiskState,
+    /// Where the person is looking in that scan.
+    pub disk_nav: crate::disk::DiskNav,
     /// What an apps action did, in a sentence.
     pub message: Option<String>,
     /// Something is being read: the picture says so before the wait.
@@ -241,6 +243,10 @@ pub enum Action {
     ScanDisk,
     /// Stop the scan of the disk.
     CancelDiskScan,
+    /// Look at another part of the result of the scan.
+    BrowseDisk(crate::disk::DiskBrowse),
+    /// Open a folder of the scan, by its names from the root.
+    OpenDiskFolder(Vec<String>),
     /// Open the official page of a proposed driver in the browser.
     OpenPage(String),
     /// Asks to uninstall an app (by id): the user is asked to confirm.

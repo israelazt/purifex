@@ -41,16 +41,14 @@ pub fn run(
     services.start_disk_scan(root)?;
     loop {
         match services.poll_disk_scan(TELL_EVERY) {
-            DiskState::Scanning {
-                files,
-                bytes,
-                seconds,
-            } => {
+            DiskState::Scanning(now) => {
                 // What a script reads must be the JSON and nothing else.
                 if !json {
                     progress(&format!(
-                        "Analizando… {files} archivos, {} ({seconds} s)",
-                        bytes_text(bytes)
+                        "Analizando… {} archivos, {} ({} s)",
+                        now.files,
+                        bytes_text(now.bytes),
+                        now.seconds
                     ));
                 }
             }

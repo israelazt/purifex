@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::ffi::OsString;
 use std::os::windows::ffi::OsStringExt;
 use std::path::{Path, PathBuf};
-use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
 use purifex_domain::disk::{DiskWalker, RawFolder, WalkWatch, Walked};
 
@@ -15,6 +15,8 @@ use super::win::{self, Entry};
 
 /// Measured on a full disk: 1 thread 251 s, 4 threads 105 s, 8 threads 59 s.
 const THREADS: usize = 8;
+/// How deep below the root the places of the partial list are (`C:\Users\name`).
+const PLACE_DEPTH: usize = 2;
 const DIRECTORY: u32 = 0x10;
 const REPARSE: u32 = 0x400;
 /// Offline, recall on open, recall on data access: the content is not here.
@@ -29,6 +31,27 @@ const ASK_ABOUT_ZERO_FROM: u64 = 4096;
 struct Waiting {
     path: PathBuf,
     place: usize,
+    depth: usize,
+    /// The folder near the root under which its bytes are shown while the walk goes.
+    near: Arc<str>,
+}
+
+impl Waiting {
+    fn child(&self, name: OsString, place: usize) -> Self {
+        let path = self.path.join(name);
+        let depth = self.depth + 1;
+        let near = if depth <= PLACE_DEPTH {
+            path.display().to_string().into()
+        } else {
+            self.near.clone()
+        };
+        Self {
+            path,
+            place,
+            depth,
+            near,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -96,23 +119,18 @@ impl Shared {
                 name: name.to_string_lossy().into_owned(),
                 ..RawFolder::default()
             });
-            state.waiting.push(Waiting {
-                path: folder.path.join(name),
-                place,
-            });
+            state.waiting.push(folder.child(name, place));
         }
         state.found.links += read.links;
         state.found.cloud_only += read.cloud_only;
+        let shown = folder.path.display().to_string();
         if read.failed {
-            state
-                .found
-                .unreadable
-                .push(folder.path.display().to_string());
+            state.found.unreadable.push(shown.clone());
         }
         state.busy -= 1;
         drop(state);
         self.wake.notify_all();
-        watch.add(files, bytes);
+        watch.add(&shown, &folder.near, files, bytes);
     }
 }
 
@@ -178,7 +196,13 @@ impl DiskWalker for WindowsDiskWalker {
                 name: path.display().to_string(),
                 ..RawFolder::default()
             });
-            state.waiting.push(Waiting { path, place: 0 });
+            let near = path.display().to_string().into();
+            state.waiting.push(Waiting {
+                path,
+                place: 0,
+                depth: 0,
+                near,
+            });
         }
         std::thread::scope(|scope| {
             for _ in 0..THREADS {

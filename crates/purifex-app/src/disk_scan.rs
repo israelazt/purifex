@@ -6,8 +6,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use purifex_domain::disk::{
-    Coverage, DiskReport, DiskState, DiskWalker, ScanTree, Volumes, WalkWatch, Walked, KEEP_FROM,
+    Coverage, DiskProgress, DiskReport, DiskState, DiskWalker, ScanTree, Volumes, WalkWatch,
+    Walked, KEEP_FROM,
 };
+
+/// How often the progress is read again: the window asks 20 times a second and would draw
+/// again each time the current folder changed.
+const REFRESH: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 250 });
+/// How many of the biggest places are shown while it goes.
+const PARTIAL_PARTS: usize = 10;
 
 type Finished = Result<Option<Box<DiskReport>>, String>;
 
@@ -15,6 +22,22 @@ struct Running {
     result: Receiver<Finished>,
     watch: Arc<WalkWatch>,
     started: Instant,
+    /// The progress last told, and when it was read.
+    told: Option<(Instant, DiskProgress)>,
+}
+
+impl Running {
+    fn progress(&mut self) -> DiskProgress {
+        match &self.told {
+            Some((at, told)) if at.elapsed() < REFRESH => told.clone(),
+            _ => {
+                let seconds = self.started.elapsed().as_secs();
+                let now = self.watch.progress(PARTIAL_PARTS, seconds);
+                self.told = Some((Instant::now(), now.clone()));
+                now
+            }
+        }
+    }
 }
 
 #[derive(Default)]
@@ -93,6 +116,7 @@ impl DiskScans {
             result,
             watch,
             started,
+            told: None,
         });
         Ok(())
     }
@@ -106,18 +130,11 @@ impl DiskScans {
 
     /// How the scan goes, waiting up to `wait` for its end. `NotAsked` when none is going.
     pub fn poll(&mut self, wait: Duration) -> DiskState {
-        let Some(running) = &self.running else {
+        let Some(running) = &mut self.running else {
             return DiskState::NotAsked;
         };
         let state = match running.result.recv_timeout(wait) {
-            Err(RecvTimeoutError::Timeout) => {
-                let (files, bytes) = running.watch.counted();
-                return DiskState::Scanning {
-                    files,
-                    bytes,
-                    seconds: running.started.elapsed().as_secs(),
-                };
-            }
+            Err(RecvTimeoutError::Timeout) => return DiskState::Scanning(running.progress()),
             Ok(Ok(Some(report))) => DiskState::Done(report),
             Ok(Ok(None)) => DiskState::Cancelled,
             Ok(Err(why)) => DiskState::Failed(why),

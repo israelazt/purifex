@@ -1,39 +1,6 @@
 //! What a scan needs from the system.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-
-use super::{RawFolder, VolumeUse};
-
-/// What a walk tells while it goes, and how it is asked to stop. Shared between threads.
-#[derive(Debug, Default)]
-pub struct WalkWatch {
-    files: AtomicU64,
-    bytes: AtomicU64,
-    cancel: AtomicBool,
-}
-
-impl WalkWatch {
-    pub fn add(&self, files: u64, bytes: u64) {
-        self.files.fetch_add(files, Ordering::Relaxed);
-        self.bytes.fetch_add(bytes, Ordering::Relaxed);
-    }
-
-    /// Files and bytes counted so far.
-    pub fn counted(&self) -> (u64, u64) {
-        (
-            self.files.load(Ordering::Relaxed),
-            self.bytes.load(Ordering::Relaxed),
-        )
-    }
-
-    pub fn cancel(&self) {
-        self.cancel.store(true, Ordering::Relaxed);
-    }
-
-    pub fn cancelled(&self) -> bool {
-        self.cancel.load(Ordering::Relaxed)
-    }
-}
+use super::{RawFolder, VolumeUse, WalkWatch};
 
 /// What a walk found.
 #[derive(Debug, Clone, PartialEq, Default)]

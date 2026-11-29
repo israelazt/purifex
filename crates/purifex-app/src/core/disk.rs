@@ -14,11 +14,9 @@ impl Core {
         }
         match self.services.start_disk_scan(None) {
             Ok(()) => {
-                self.model.disk = DiskState::Scanning {
-                    files: 0,
-                    bytes: 0,
-                    seconds: 0,
-                };
+                self.model.disk = DiskState::Scanning(Default::default());
+                // What was being looked at belonged to the scan before.
+                self.model.disk_nav = Default::default();
                 self.pending = true;
             }
             Err(why) => self.model.disk = DiskState::Failed(why),
@@ -27,6 +25,18 @@ impl Core {
 
     pub(super) fn disk_scan_cancelled(&mut self) {
         self.services.cancel_disk_scan();
+    }
+
+    /// Opens a folder in the explorer. Only a folder that the scan on screen has: its path
+    /// comes from what was read, never from what asked for it.
+    pub(super) fn disk_folder_opened(&mut self, names: &[String]) {
+        let DiskState::Done(report) = &self.model.disk else {
+            return;
+        };
+        self.model.error = match report.tree.path_of(names) {
+            Some(path) => self.services.open_folder(&path).err(),
+            None => Some("esa carpeta no está en el análisis".into()),
+        };
     }
 
     /// Picks up how the scan goes, without waiting. Returns whether it changed.
@@ -46,6 +56,7 @@ mod tests {
     use std::sync::Arc;
     use std::time::Instant;
 
+    use purifex_domain::disk::DiskBrowse;
     use purifex_domain::view::{Action, Page};
 
     use super::*;
@@ -92,6 +103,26 @@ mod tests {
         tick_while_scanning(&mut c);
         assert!(matches!(c.model().disk, DiskState::Done(_)));
         assert!(!c.needs_tick() && !c.model().busy);
+    }
+
+    #[test]
+    fn the_result_is_browsed_and_only_its_folders_can_be_opened() {
+        let mut c = core(FakeDisk::default());
+        c.apply(Action::ScanDisk);
+        tick_while_scanning(&mut c);
+        let games = vec!["Games".to_string()];
+        c.apply(Action::BrowseDisk(DiskBrowse::Into(games.clone())));
+        assert_eq!(c.model().disk_nav.path, games);
+        c.apply(Action::OpenDiskFolder(vec!["Windows".into()]));
+        let error = c.model().error.as_deref().unwrap();
+        assert!(error.contains("no está en el análisis"), "{error}");
+        // A folder of the scan reaches the system, which here has no way to open it.
+        c.apply(Action::OpenDiskFolder(games));
+        let error = c.model().error.as_deref().unwrap();
+        assert!(!error.contains("no está en el análisis"), "{error}");
+        c.apply(Action::ScanDisk);
+        assert_eq!(c.model().disk_nav, Default::default());
+        tick_while_scanning(&mut c);
     }
 
     #[test]

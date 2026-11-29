@@ -39,7 +39,9 @@ pub(crate) fn view(m: &Model) -> Option<DialogView> {
     }
     let app = wizard.app.as_str();
     let listing = m.traces.is_some() && m.traces_open;
-    let (step, title, body, buttons) = if let Some(done) = &wizard.done {
+    let (step, title, body, buttons) = if let Some(removing) = &m.removing {
+        removing_step(&removing.app)
+    } else if let Some(done) = &wizard.done {
         (
             3,
             format!("Listo: {app}"),
@@ -74,6 +76,13 @@ pub(crate) fn view(m: &Model) -> Option<DialogView> {
 
 /// The sign of what is going on, if the window waits for something.
 fn busy_of(m: &Model, wizard: &Wizard) -> Busy {
+    if let Some(removing) = &m.removing {
+        return Busy::Progress {
+            done: removing.done,
+            total: removing.total,
+            bytes_done: removing.bytes_done,
+        };
+    }
     if wizard.done.is_some() || wizard.left_installed.is_some() {
         return Busy::None;
     }
@@ -100,6 +109,16 @@ fn busy_of(m: &Model, wizard: &Wizard) -> Busy {
 }
 
 type Step = (usize, String, String, Vec<Btn>);
+
+/// No buttons: it cannot be stopped halfway. Closing the window hides it and it goes on.
+fn removing_step(app: &str) -> Step {
+    (
+        2,
+        format!("Quitando restos de {app}"),
+        "Se mueven a la cuarentena; desde ahí se pueden devolver.".to_string(),
+        vec![],
+    )
+}
 
 fn preparing_step(app: &str) -> Step {
     (
@@ -346,6 +365,29 @@ mod tests {
                 Action::RetryUninstall("HKLM64:Zed".into())
             ]
         );
+    }
+
+    #[test]
+    fn while_removing_the_window_is_on_step_three_with_a_bar_and_no_buttons() {
+        let mut m = model(Wizard::new("Zed"));
+        m.removing = Some(purifex_domain::view::Removing {
+            app: "Zed".into(),
+            done: 8,
+            total: 14,
+            bytes_done: 512 * 1024 * 1024,
+            bytes_total: 642 * 1024 * 1024,
+        });
+        let v = view(&m).unwrap();
+        assert_eq!(v.steps, Some(Steps(2)));
+        assert!(v.buttons.is_empty());
+        let mut c = Canvas::new(&FakeText, None);
+        crate::dialog::draw(&mut c, &v, 1.0, (1440.0, 900.0), 0.0);
+        let ops = c.finish().0.ops;
+        let said = |part: &str| {
+            ops.iter()
+                .any(|o| matches!(o, Op::Text { text, .. } if text.contains(part)))
+        };
+        assert!(said("8 de 14") && said("512 MB"));
     }
 
     #[test]

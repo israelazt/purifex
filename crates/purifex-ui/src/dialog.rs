@@ -209,7 +209,13 @@ fn height_of(c: &Canvas, v: &DialogView) -> f32 {
     let note = if v.note.is_empty() { 0.0 } else { NOTE_H };
     let footer = footer_lines(c, v).len() as f32 * FOOTER_LINE;
     let footer = if footer > 0.0 { footer + 12.0 } else { 0.0 };
-    steps + 24.0 + 40.0 + 14.0 + body + busy + list + footer + 24.0 + 44.0 + note + 24.0
+    // A window with nothing to press (while it removes) keeps no room for buttons.
+    let buttons = if v.buttons.is_empty() && v.aside.is_none() {
+        0.0
+    } else {
+        24.0 + 44.0
+    };
+    steps + 24.0 + 40.0 + 14.0 + body + busy + list + footer + buttons + note + 24.0
 }
 
 /// Draws the dialog at `t` (0 gone, 1 settled) over a window of `width` x `height`, with its

@@ -1,5 +1,6 @@
 //! What a window of a way shows while something is going on: the sign of it, under the heading.
 
+use purifex_domain::apps::size_text;
 use purifex_domain::draw::Rect;
 
 use crate::canvas::Canvas;
@@ -14,6 +15,8 @@ const SPINNER_R: f32 = 13.0;
 /// The name of the animation of each tick: no list has more parts than the search.
 const TICKS: [&str; 4] = ["tick-0", "tick-1", "tick-2", "tick-3"];
 const TICK_MS: u64 = 220;
+/// The room the bar and its words take.
+const PROGRESS_H: f32 = 52.0;
 /// The height of one part of a checklist.
 const CHECK_H: f32 = 36.0;
 
@@ -23,6 +26,7 @@ pub(crate) fn height(busy: &Busy) -> f32 {
         Busy::None => 0.0,
         Busy::Spinner => WAITING_H,
         Busy::Checklist(parts) => parts.len() as f32 * CHECK_H + 16.0,
+        Busy::Progress { .. } => PROGRESS_H,
     }
 }
 
@@ -32,6 +36,11 @@ pub(crate) fn draw(c: &mut Canvas, busy: &Busy, rect: Rect, y: f32) {
         Busy::None => {}
         Busy::Spinner => waiting(c, rect, y),
         Busy::Checklist(parts) => checklist(c, parts, rect, y),
+        Busy::Progress {
+            done,
+            total,
+            bytes_done,
+        } => progress(c, rect, y, (*done, *total), *bytes_done),
     }
 }
 
@@ -44,6 +53,23 @@ fn waiting(c: &mut Canvas, rect: Rect, y: f32) {
     let after = x + c.width(WAITING_LINE, &style);
     c.text(x, y + 14.0, WAITING_LINE, style);
     loaders::breathing_dots(c, after, y + 14.0, style);
+}
+
+/// A bar of how many are done, and in words how many and how much room they took.
+fn progress(c: &mut Canvas, rect: Rect, y: f32, (done, total): (usize, usize), bytes: u64) {
+    let bar = Rect::new(rect.x + 28.0, y + 18.0, rect.w - 56.0, 6.0);
+    let fraction = done as f32 / total.max(1) as f32;
+    loaders::progress_bar(c, bar, fraction, theme::ACCENT);
+    let said = format!(
+        "{done} de {total} · {}",
+        size_text(Some(bytes.div_ceil(1024)))
+    );
+    c.text(
+        bar.x,
+        bar.bottom() + 12.0,
+        &said,
+        theme::mono(12.5, theme::TEXT_3),
+    );
 }
 
 /// One row per part: ticked when done, spinning the first that is not, dim the ones to come.

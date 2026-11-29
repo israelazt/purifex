@@ -36,6 +36,12 @@ pub enum Busy {
     Spinner,
     /// Work in parts, each done or not.
     Checklist(Vec<Check>),
+    /// Work that goes through `total` things, with how much room the ones moved took.
+    Progress {
+        done: usize,
+        total: usize,
+        bytes_done: u64,
+    },
 }
 
 /// One part of work that is going on.

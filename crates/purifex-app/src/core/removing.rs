@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use purifex_domain::app_traces::Trace;
-use purifex_domain::view::{InUse, Removing};
+use purifex_domain::view::{InUse, Removing, Wizard};
 
 use super::Core;
 use crate::cleaning::{RemovalStart, Removals};
@@ -49,7 +49,12 @@ impl Core {
             bytes_done: 0,
             bytes_total,
         });
+        // The window of the way stays, now on its step of removing.
         self.model.traces_open = false;
+        match &mut self.model.wizard {
+            Some(wizard) => wizard.done = None,
+            None => self.model.wizard = Some(Wizard::new(name)),
+        }
         self.removing = Some(RemovalQueue {
             app: name.to_string(),
             queue,

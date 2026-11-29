@@ -549,6 +549,13 @@ Lo primero que se nota:
 - 2026-11-29 · M.10 hecha (D.4) sobre la lista genérica de M.5: los cuatro lugares, cada ✓ crece
   al llegar (con `follow`, para que los ya hechos no salgan encogidos). Captura `wizard finding`
   revisada.
+- 2026-11-29 · M.11 hecha (D.5): al quitar, el asistente sigue en pantalla, en el paso 3, con la
+  barra y «8 de 14 · 512 MB», sin botones; si no había asistente, se abre. Un diálogo sin botones
+  ya no reserva su fila. Captura `wizard removing` revisada. `respond.ps1` con
+  `ui --find-traces Inkscape`, 15 s: la única espera de más de 100 ms es la conocida al aparecer
+  la ventana (349 ms a los 9 ms); buscando, el máximo es 21 ms. CPU de esos 15 s, 20 % de un
+  núcleo **con la búsqueda dentro**: no sirve para la puerta de D.6, que sigue pendiente (hay que
+  pulsar). **Sin probar:** la barra avanzando en la ventana real.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

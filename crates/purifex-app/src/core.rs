@@ -1411,6 +1411,10 @@ mod tests {
         assert!(total >= 3, "{total} traces");
         log.borrow_mut().remove_delay_ms = 20;
         c.apply(Action::CleanChecked("OBS Studio".into()));
+        assert!(
+            c.model().wizard.as_ref().is_some_and(|w| w.done.is_none()),
+            "the window shows the removal"
+        );
         let mut seen = vec![c.model().removing.clone().unwrap().done];
         while c.needs_tick() {
             c.tick();

@@ -258,6 +258,17 @@ mod states {
         model
     }
 
+    /// A removal caught halfway.
+    fn halfway() -> purifex_domain::view::Removing {
+        purifex_domain::view::Removing {
+            app: "Inkscape".into(),
+            done: 8,
+            total: 14,
+            bytes_done: 512 * 1024 * 1024,
+            bytes_total: 642 * 1024 * 1024,
+        }
+    }
+
     /// The window that walks through removing Inkscape: `waiting` (step 1), `finding` (2),
     /// `review` (3, the list of traces) or `done` (4).
     fn wizard_state(mut model: Model, step: &str) -> Model {
@@ -270,6 +281,10 @@ mod states {
                     app: "Inkscape".into(),
                     done: vec![purifex_domain::prep_step::PrepStep::Registry],
                 });
+            }
+            "removing" => {
+                (model.traces, model.traces_open) = (None, false);
+                model.removing = Some(halfway());
             }
             "left" => {
                 (model.traces, model.traces_open) = (None, false);

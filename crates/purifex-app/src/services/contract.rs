@@ -168,6 +168,8 @@ pub trait Services {
     fn cancel_disk_scan(&mut self);
     /// How the scan goes, waiting up to `wait` for its end.
     fn poll_disk_scan(&mut self, wait: Duration) -> purifex_domain::disk::DiskState;
+    /// The last kept scan of a whole disk and the time now. It never scans.
+    fn last_disk_scan(&self) -> Result<(purifex_domain::disk::Stored, u64), String>;
     /// Whether the program runs as an administrator.
     fn is_elevated(&self) -> bool;
     /// Starts the program again as an administrator, looking for the traces of `resume`.

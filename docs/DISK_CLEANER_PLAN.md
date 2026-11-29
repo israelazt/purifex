@@ -470,6 +470,12 @@ Leen **fotos guardadas**: no lanzan análisis (tarda minutos) ni cambian nada.
 con saltos de línea y una orden dentro; y desde un cliente real, «¿por qué está lleno mi disco?»
 se contesta con cifras de la foto.
 
+**Hecha (2026-11-28), salvo la pregunta desde un cliente de IA real (5.3).** `disk_overview` y
+`disk_folder`; `disk_changes` espera a 2.2 y `disk_cleanable` al bloque 3: mientras, las
+categorías de `disk_overview` ya dicen de quién es cada cosa y qué cuesta quitarla. Con el
+servidor real sobre C:: sin foto, dice cómo crearla; con foto, responde en 0,07 s (proceso
+completo, 4 peticiones) y `disk_overview` ocupa 12,5 KB. La foto guardada ocupa 237 KB.
+
 ### 5.3 Documentar
 1. `README.md`: la página, las órdenes `purifex disk …`, dónde se guardan las fotos, qué se borra
    sin vuelta atrás y cómo añadir el MCP.

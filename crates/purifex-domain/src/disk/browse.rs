@@ -49,7 +49,10 @@ impl ScanTree {
     /// The folder reached by these names from the root.
     pub fn folder_at(&self, names: &[String]) -> Option<&Folder> {
         names.iter().try_fold(&self.root, |folder, name| {
-            folder.children.iter().find(|c| c.name == *name)
+            folder
+                .children
+                .iter()
+                .find(|c| c.name.to_lowercase() == name.to_lowercase())
         })
     }
 
@@ -63,7 +66,16 @@ impl ScanTree {
 
     /// The names that lead from the root to the folder with this whole path.
     pub fn names_of(&self, path: &str) -> Option<Vec<String>> {
-        let below = path.strip_prefix(self.root.name.as_str())?;
+        let root = self.root.name.as_str();
+        let start = path.get(..root.len())?;
+        if !start.eq_ignore_ascii_case(root) {
+            return None;
+        }
+        let below = &path[root.len()..];
+        // `D:\x` must not take `D:\xy` for something inside it.
+        if !root.ends_with('\\') && !below.is_empty() && !below.starts_with('\\') {
+            return None;
+        }
         let names: Vec<String> = below
             .split('\\')
             .filter(|n| !n.is_empty())
@@ -118,6 +130,11 @@ mod tests {
         assert_eq!(tree.path_of(&names(&["a", "nope"])), None);
         assert_eq!(tree.path_of(&names(&[".."])), None);
         assert_eq!(tree.names_of(r"E:\a"), None);
+        assert_eq!(
+            tree.names_of(r"c:\A\B"),
+            Some(names(&["A", "B"])),
+            "any case"
+        );
     }
 
     #[test]

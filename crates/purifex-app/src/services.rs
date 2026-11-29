@@ -444,6 +444,10 @@ where
         self.disk.poll(wait)
     }
 
+    fn last_disk_scan(&self) -> Result<(purifex_domain::disk::Stored, u64), String> {
+        self.disk.latest()
+    }
+
     fn is_elevated(&self) -> bool {
         self.elevation.as_ref().is_some_and(|e| e.is_elevated())
     }

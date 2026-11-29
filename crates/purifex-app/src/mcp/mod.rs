@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 use crate::services::Services;
 
+mod disk;
 mod drivers;
 
 const PROTOCOL: &str = "2025-06-18";
@@ -36,7 +37,9 @@ pub fn serve(
 }
 
 fn tools() -> Value {
-    Value::Array(drivers::tools())
+    let mut all = drivers::tools();
+    all.extend(disk::tools());
+    Value::Array(all)
 }
 
 fn text_result(value: &Value, is_error: bool) -> Value {
@@ -48,6 +51,7 @@ fn text_result(value: &Value, is_error: bool) -> Value {
 
 fn call(services: &mut dyn Services, name: &str, args: &Value) -> Value {
     let outcome = drivers::call(services, name, args)
+        .or_else(|| disk::call(services, name, args))
         .unwrap_or_else(|| Err(format!("herramienta desconocida: {name}")));
     match outcome {
         Ok(value) => text_result(&value, false),
@@ -72,7 +76,7 @@ pub fn handle(services: &mut dyn Services, line: &str) -> Option<String> {
             "protocolVersion": params.get("protocolVersion").and_then(Value::as_str).unwrap_or(PROTOCOL),
             "capabilities": { "tools": {} },
             "serverInfo": { "name": "purifex", "version": env!("CARGO_PKG_VERSION") },
-            "instructions": INSTRUCTIONS,
+            "instructions": format!("{INSTRUCTIONS}\n\n{}", disk::INSTRUCTIONS),
         }),
         "ping" => json!({}),
         "tools/list" => json!({ "tools": tools() }),
@@ -187,7 +191,9 @@ mod tests {
             [
                 "list_unresolved_devices",
                 "submit_candidate",
-                "list_candidates"
+                "list_candidates",
+                "disk_overview",
+                "disk_folder"
             ]
         );
         for forbidden in [

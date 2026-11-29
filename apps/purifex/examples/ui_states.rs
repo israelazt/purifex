@@ -111,6 +111,7 @@ mod states {
             "wizard" => wizard_state(apps_state(ready, None), extra.unwrap_or("review")),
             "junk" => junk_state(ready, extra.unwrap_or("list")),
             "startup" => startup_state(ready, extra.unwrap_or("list")),
+            "disk" => disk_state(ready, extra.unwrap_or("done")),
             "monitor" => monitor_state(apps_state(ready, None), extra.unwrap_or("logs")),
             "batch" => batch_state(apps_state(ready, None), extra.unwrap_or("marked")),
             "kdenlive" => kdenlive_state(ready),
@@ -313,6 +314,70 @@ mod states {
         model.junk = Some(items);
         model.junk_unchecked = vec![JunkKind::CrashDumps];
         model.confirm = (step == "ask").then_some(Confirm::CleanJunk);
+        model
+    }
+
+    /// A made-up result of a scan, with figures like those of a full disk.
+    fn disk_report() -> purifex_domain::disk::DiskReport {
+        use purifex_domain::disk::{
+            Coverage, DiskReport, RawFolder, ScanTree, VolumeUse, KEEP_FROM,
+        };
+        let folder = |parent, name: &str, mb: u64| RawFolder {
+            parent,
+            name: name.into(),
+            bytes: mb << 20,
+            files: 1000,
+        };
+        let tree = ScanTree::build(
+            vec![
+                folder(None, r"C:\", 2_000),
+                folder(Some(0), "Users", 10),
+                folder(Some(1), "yo", 3_000),
+                folder(Some(2), "Videos", 90_000),
+                folder(
+                    Some(2),
+                    "Proyectos con un nombre bastante largo para la fila",
+                    46_000,
+                ),
+                folder(Some(0), "Program Files", 60_000),
+                folder(Some(0), "Windows", 38_000),
+            ],
+            KEEP_FROM,
+        );
+        let coverage = Coverage {
+            volume: Some(VolumeUse {
+                total: 465 << 30,
+                free: 180 << 30,
+            }),
+            measured: tree.bytes(),
+            unreadable: vec![String::new(); 590],
+            links: 32_080,
+            repeated_names: 728_524,
+            repeated_bytes: 30 << 30,
+            ..Coverage::default()
+        };
+        DiskReport {
+            root: r"C:\".into(),
+            seconds: 61,
+            tree,
+            coverage,
+        }
+    }
+
+    /// The Disk page with a made-up result (`done`), while it scans (`scanning`) or before
+    /// anything is asked (`ask`).
+    fn disk_state(mut model: Model, step: &str) -> Model {
+        use purifex_domain::disk::DiskState;
+        model.page = Page::Disk;
+        model.disk = match step {
+            "ask" => DiskState::NotAsked,
+            "scanning" => DiskState::Scanning {
+                files: 1_204_331,
+                bytes: 96 << 30,
+                seconds: 17,
+            },
+            _ => DiskState::Done(Box::new(disk_report())),
+        };
         model
     }
 

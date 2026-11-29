@@ -19,6 +19,8 @@ mod candidates_file;
 #[cfg(windows)]
 mod clock;
 #[cfg(windows)]
+mod disk;
+#[cfg(windows)]
 mod elevation;
 #[cfg(windows)]
 mod fixes;
@@ -73,6 +75,8 @@ pub use browser::{BrowserOpener, ExplorerOpener};
 pub use candidates_file::JsonlCandidates;
 #[cfg(windows)]
 pub use clock::SystemClock;
+#[cfg(windows)]
+pub use disk::{WindowsDiskWalker, WindowsVolumes};
 #[cfg(windows)]
 pub use elevation::WindowsElevation;
 #[cfg(windows)]

@@ -32,6 +32,7 @@ pub enum Outcome {
     Logs(Vec<purifex_domain::monitor::InstallLog>),
     Junk(Vec<purifex_domain::junk::JunkItem>),
     Fixes(Vec<Proposal>),
+    Disk(Box<purifex_domain::disk::DiskReport>),
     Fix(Box<FixReport>),
     History(Vec<HistoryEntry>),
     Help,
@@ -64,6 +65,7 @@ impl Outcome {
             Self::Fixes(proposals) => proposals_to_text(proposals),
             Self::Fix(report) => report.to_text(),
             Self::History(entries) => history_to_text(entries),
+            Self::Disk(report) => report.to_text(),
             Self::Help => HELP.to_string(),
         }
     }
@@ -93,6 +95,7 @@ impl Outcome {
             Self::Fixes(proposals) => serde_json::json!({ "fixes": proposals }),
             Self::Fix(report) => return report.to_json(),
             Self::History(entries) => serde_json::json!({ "history": entries }),
+            Self::Disk(report) => serde_json::json!({ "disk": report }),
             Self::Help => serde_json::json!({ "help": HELP }),
         };
         serde_json::to_string_pretty(&value).unwrap_or_else(|_| "{}".into())

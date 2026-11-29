@@ -42,6 +42,8 @@ fn page_is_ready(m: &Model) -> bool {
         Page::Apps => m.apps.is_some(),
         Page::Startup => m.startup.is_some(),
         Page::Junk => m.junk.is_some(),
+        // Nothing is read on opening it: it says what it can do.
+        Page::Disk => true,
     }
 }
 
@@ -254,6 +256,7 @@ impl Ui {
             Page::Apps => apps_page::draw(c, model, area),
             Page::Startup => crate::startup_page::draw(c, model, area),
             Page::Junk => crate::junk_page::draw(c, model, area),
+            Page::Disk => crate::disk_page::draw(c, model, area),
         };
         c.rest();
         c.unclip();

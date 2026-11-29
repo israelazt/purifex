@@ -162,6 +162,12 @@ pub trait Services {
     fn restore_backup(&mut self, registry_copy: &str) -> Result<BackupEntry, String>;
     /// Deletes that copy (after the person confirmed).
     fn delete_backup(&mut self, registry_copy: &str) -> Result<BackupEntry, String>;
+    /// Starts scanning a folder (the disk of the system when not given), in the background.
+    fn start_disk_scan(&mut self, root: Option<&str>) -> Result<(), String>;
+    /// Asks the scan that is going to stop.
+    fn cancel_disk_scan(&mut self);
+    /// How the scan goes, waiting up to `wait` for its end.
+    fn poll_disk_scan(&mut self, wait: Duration) -> purifex_domain::disk::DiskState;
     /// Whether the program runs as an administrator.
     fn is_elevated(&self) -> bool;
     /// Starts the program again as an administrator, looking for the traces of `resume`.

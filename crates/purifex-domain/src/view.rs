@@ -26,6 +26,7 @@ pub enum Page {
     Apps,
     Startup,
     Junk,
+    Disk,
 }
 
 /// What the user is being asked to confirm before something is changed.
@@ -220,6 +221,8 @@ pub struct Model {
     pub log_open: Option<String>,
     /// The window that walks through removing an app, when it is open.
     pub wizard: Option<Wizard>,
+    /// The scan of the disk (only when the person asks).
+    pub disk: crate::disk::DiskState,
     /// What an apps action did, in a sentence.
     pub message: Option<String>,
     /// Something is being read: the picture says so before the wait.
@@ -234,6 +237,10 @@ pub enum Action {
     Rescan,
     /// Ask Windows Update for newer drivers.
     SearchUpdates,
+    /// Scan the disk of the system, to see what takes its room.
+    ScanDisk,
+    /// Stop the scan of the disk.
+    CancelDiskScan,
     /// Open the official page of a proposed driver in the browser.
     OpenPage(String),
     /// Asks to uninstall an app (by id): the user is asked to confirm.

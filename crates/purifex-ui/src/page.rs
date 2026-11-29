@@ -19,6 +19,13 @@ pub fn head(
     title: &str,
     lead: &str,
 ) -> f32 {
+    let height = titles(c, area, pill, side, title, lead);
+    rescan_button(c, m, area);
+    height
+}
+
+/// The head without a button, for a page that has its own. Returns the same height.
+pub fn titles(c: &mut Canvas, area: Rect, pill: &str, side: &str, title: &str, lead: &str) -> f32 {
     // The tag line: a pill and a muted remark.
     let pill_style = theme::mono(11.0, theme::ACCENT).tracked(0.8);
     let text = pill.to_uppercase();
@@ -50,7 +57,11 @@ pub fn head(
         None,
     );
 
-    // The main button, at the right: it does nothing while reading.
+    (lead_y + lead_h - area.y) + 24.0
+}
+
+/// The main button, at the right: it does nothing while reading.
+fn rescan_button(c: &mut Canvas, m: &Model, area: Rect) {
     let label = if m.busy { "Leyendo…" } else { "Reescanear" };
     let w = button_width(c, "Reescanear");
     let action = (!m.busy).then_some(Action::Rescan);
@@ -62,8 +73,6 @@ pub fn head(
         !m.busy,
         action,
     );
-
-    (lead_y + lead_h - area.y) + 24.0
 }
 
 /// A failure, in red, with what failed. Returns its height with the space below.

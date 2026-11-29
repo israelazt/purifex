@@ -253,7 +253,7 @@ fn navigation(c: &mut Canvas, m: &Model, mut y: f32) -> f32 {
 }
 
 /// The pages of the navigation with what each one has to say in its badge.
-fn nav_items(m: &Model) -> [NavItem<'static>; 7] {
+fn nav_items(m: &Model) -> [NavItem<'static>; 8] {
     let attention = m
         .overview
         .as_ref()
@@ -282,6 +282,7 @@ fn nav_items(m: &Model) -> [NavItem<'static>; 7] {
         item("package", "Apps", Page::Apps, None),
         item("power", "Arranque", Page::Startup, None),
         item("trash-2", "Limpieza", Page::Junk, None),
+        item("hard-drive", "Disco", Page::Disk, None),
         item("sliders-horizontal", "Arreglos", Page::Fixes, fixes_badge),
     ]
 }
@@ -359,6 +360,7 @@ mod tests {
                 Action::Go(Page::Apps),
                 Action::Go(Page::Startup),
                 Action::Go(Page::Junk),
+                Action::Go(Page::Disk),
                 Action::Go(Page::Fixes)
             ]
         );

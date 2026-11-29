@@ -48,16 +48,11 @@ fn install_monitor() -> purifex_app::Monitoring {
 /// The application with the real adapters of Windows: the only place that knows them.
 #[cfg(windows)]
 fn build_app() -> impl purifex_app::Services + 'static {
-    use purifex_app::{
-        AllApps, App, Archive, Candidates, Cleaning, Fixer, Offering, Recorder, Scanner,
-        UninstallByKind,
-    };
+    use purifex_app::{AllApps, App, Archive, Candidates, Fixer, Offering, Recorder, Scanner};
     use purifex_platform::{
-        BrowserOpener, ExplorerOpener, JsonlCandidates, JsonlHistory, LocalAppList, LocalBackups,
-        LocalCleanup, LocalInstallLogs, LocalSessionArchive, LocalSessionFile, RegeditViewer,
-        RegisteredUninstaller, RegistryApps, SetupApiInventory, StorePackages, StoreUninstaller,
-        SystemClock, SystemFixes, WindowsElevation, WindowsPicker, WindowsProcesses,
-        WindowsRestorePoints, WindowsSampler, WindowsSeedProbe, WindowsTraceFinder,
+        BrowserOpener, ExplorerOpener, JsonlCandidates, JsonlHistory, LocalAppList,
+        LocalSessionArchive, LocalSessionFile, RegeditViewer, RegistryApps, SetupApiInventory,
+        StorePackages, SystemClock, SystemFixes, WindowsElevation, WindowsPicker, WindowsSampler,
         WindowsUpdateOffers,
     };
 
@@ -68,21 +63,6 @@ fn build_app() -> impl purifex_app::Services + 'static {
     let archive = Archive::new(LocalSessionArchive::new());
     let fixer = Fixer::new(Box::new(SystemFixes::new()), Box::new(JsonlHistory::new()));
     let offering = Offering::new(std::sync::Arc::new(WindowsUpdateOffers));
-    let cleaning = Cleaning::new(
-        Box::new(WindowsTraceFinder),
-        Box::new(UninstallByKind::new(
-            Box::new(RegisteredUninstaller),
-            Box::new(StoreUninstaller),
-        )),
-        Box::new(LocalCleanup::new()),
-    )
-    .with_probe(Box::new(WindowsSeedProbe))
-    .with_restore_points(Box::new(WindowsRestorePoints))
-    .with_backups(Box::new(LocalBackups::new()))
-    .with_processes(Box::new(WindowsProcesses))
-    .with_clock(Box::new(SystemClock::new()))
-    .with_logs(Box::new(LocalInstallLogs::new()))
-    .with_junk(Box::new(purifex_platform::WindowsJunk));
     App::new(scanner, recorder, archive)
         .with_fixer(fixer)
         .with_offers(offering)
@@ -96,10 +76,46 @@ fn build_app() -> impl purifex_app::Services + 'static {
             Box::new(RegistryApps),
             Box::new(StorePackages),
         ])))
-        .with_cleaning(cleaning)
+        .with_cleaning(cleaning())
         .with_monitoring(install_monitor())
         .with_startup(Box::new(purifex_platform::WindowsStartup))
         .with_elevation(Box::new(WindowsElevation))
+        .with_disk(disk_scans())
+}
+
+/// The cleaning of what apps leave and of the junk, over the real adapters.
+#[cfg(windows)]
+fn cleaning() -> purifex_app::Cleaning {
+    use purifex_app::{Cleaning, UninstallByKind};
+    use purifex_platform::{
+        LocalBackups, LocalCleanup, LocalInstallLogs, RegisteredUninstaller, StoreUninstaller,
+        SystemClock, WindowsProcesses, WindowsRestorePoints, WindowsSeedProbe, WindowsTraceFinder,
+    };
+
+    Cleaning::new(
+        Box::new(WindowsTraceFinder),
+        Box::new(UninstallByKind::new(
+            Box::new(RegisteredUninstaller),
+            Box::new(StoreUninstaller),
+        )),
+        Box::new(LocalCleanup::new()),
+    )
+    .with_probe(Box::new(WindowsSeedProbe))
+    .with_restore_points(Box::new(WindowsRestorePoints))
+    .with_backups(Box::new(LocalBackups::new()))
+    .with_processes(Box::new(WindowsProcesses))
+    .with_clock(Box::new(SystemClock::new()))
+    .with_logs(Box::new(LocalInstallLogs::new()))
+    .with_junk(Box::new(purifex_platform::WindowsJunk))
+}
+
+/// The scan of the disks over the real walker.
+#[cfg(windows)]
+fn disk_scans() -> purifex_app::DiskScans {
+    purifex_app::DiskScans::new(
+        std::sync::Arc::new(purifex_platform::WindowsDiskWalker),
+        std::sync::Arc::new(purifex_platform::WindowsVolumes),
+    )
 }
 
 /// The MCP server: it talks over the standard input and output until the client leaves.

@@ -209,6 +209,26 @@ repetiría el mismo espacio varias veces.
 esperados; en C: la consola muestra total, 20 carpetas mayores, sin explicar e ilegibles; y la
 página muestra lo mismo (captura con `ui_states disk`).
 
+**Hecha (2026-11-28).** Test real con enlace duro, disperso, compresión NTFS y WOF, junction y
+ruta de más de 300 caracteres: bytes exactos. En C: sin administrador, versión final: 4 135 940
+archivos, 393,99 GiB medidos, 29,38 GiB sin explicar y 590 carpetas sin leer, iguales en dos
+pasadas seguidas.
+
+| Pasada | Segundos | Conjunto de trabajo máximo | Memoria privada máxima |
+|---|---|---|---|
+| Justo después de compilar (con las líneas de avance) | 104,2 | 205 MiB | 216 MiB |
+| Siguiente | 76,5 | 200 MiB | 216 MiB |
+| Siguiente | 64,7 | 185 MiB | 197 MiB |
+
+- La meta de 90 s se cumple en las dos pasadas seguidas; la de después de compilar no la cumple.
+- La memoria es la del **análisis entero** (identificadores y carpetas). La puerta de 200 MB de
+  1.1 era solo para contar una vez cada archivo (132 MiB en la sonda). 1.6 tiene que decidir un
+  límite para el total.
+- Capturas de la página (sin preguntar, analizando y con resultado) revisadas; la del resultado
+  usa datos inventados. **Sin probar:** pulsar el botón en la ventana real y
+  `tools/respond.ps1` durante un análisis (1.4).
+- «Cancelar» ya está (el servicio lo pedía); 1.4 lo daba por hacer.
+
 ### 1.4 La página «Disco» completa
 1. Durante el análisis: carpeta actual, «Cancelar», y las carpetas mayores encontradas hasta
    ahora, marcadas como **parciales**. Sin porcentaje inventado (el total de archivos no se

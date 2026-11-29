@@ -31,7 +31,7 @@ impl Core {
             Page::Sessions => self.read_analysis(&mut errors),
             Page::Startup => self.read_startup_page(&mut errors),
             Page::Junk => self.read_junk_page(&mut errors),
-            Page::Overview => {}
+            Page::Overview | Page::Disk => {}
         }
         errors
     }
@@ -242,6 +242,7 @@ impl Core {
     /// Whether the search of offers or the watch of an uninstaller still needs a visit.
     pub(super) fn still_polling(&self) -> bool {
         self.model.offers == Offers::Searching
+            || self.model.disk.is_scanning()
             || self.watching.is_some()
             || self.model.finding.is_some()
             || self.removing.is_some()

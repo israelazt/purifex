@@ -30,6 +30,7 @@ use purifex_domain::startup::StartupItem;
 use crate::archive::Archive;
 use crate::candidates::Candidates;
 use crate::cleaning::{Cleaning, RemovalStart, Removals};
+use crate::disk_scan::DiskScans;
 use crate::fixer::Fixer;
 use crate::offering::Offering;
 use crate::recorder::{Recorder, Recording, WatchOptions};
@@ -43,6 +44,7 @@ pub struct App<I, C, S, C2, F, A> {
     archive: Archive<A>,
     fixer: Fixer,
     offering: Offering,
+    disk: DiskScans,
     trace_search: TraceSearch,
     uninstall_prep: crate::uninstall_prep::UninstallPrep,
     candidates: Candidates,
@@ -427,6 +429,19 @@ where
 
     fn expire_quarantine(&mut self) -> Result<PurgeReport, String> {
         self.cleaning.expire_quarantine()
+    }
+
+    fn start_disk_scan(&mut self, root: Option<&str>) -> Result<(), String> {
+        let as_admin = self.is_elevated();
+        self.disk.start(root, as_admin)
+    }
+
+    fn cancel_disk_scan(&mut self) {
+        self.disk.cancel();
+    }
+
+    fn poll_disk_scan(&mut self, wait: Duration) -> purifex_domain::disk::DiskState {
+        self.disk.poll(wait)
     }
 
     fn is_elevated(&self) -> bool {

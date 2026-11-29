@@ -13,6 +13,7 @@ impl<I, C, S, C2, F, A> App<I, C, S, C2, F, A> {
             archive,
             fixer: Fixer::disabled(),
             offering: Offering::default(),
+            disk: Default::default(),
             trace_search: Default::default(),
             uninstall_prep: Default::default(),
             candidates: Candidates::default(),
@@ -111,6 +112,12 @@ impl<I, C, S, C2, F, A> App<I, C, S, C2, F, A> {
     /// Where driver offers are searched (none until given).
     pub fn with_offers(mut self, offering: Offering) -> Self {
         self.offering = offering;
+        self
+    }
+
+    /// How the disk is scanned (not at all until given).
+    pub fn with_disk(mut self, disk: crate::disk_scan::DiskScans) -> Self {
+        self.disk = disk;
         self
     }
 

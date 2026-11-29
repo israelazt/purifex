@@ -30,6 +30,7 @@ use crate::services::Services;
 mod actions;
 mod apps;
 mod batch;
+mod disk;
 mod hunting;
 mod junk;
 mod monitoring;
@@ -97,6 +98,8 @@ impl Core {
             Action::Go(page) => self.go(page),
             Action::Rescan => self.rescan(),
             Action::SearchUpdates => self.search_updates(),
+            Action::ScanDisk => self.disk_scan_asked(),
+            Action::CancelDiskScan => self.disk_scan_cancelled(),
             Action::OpenPage(url) => self.open_page(&url),
             Action::AskUninstall(id) => self.ask(Confirm::Uninstall(id)),
             Action::AskClean(name) => self.ask(Confirm::Clean(name)),
@@ -192,7 +195,7 @@ impl Core {
     fn missing(&self) -> bool {
         let m = &self.model;
         let page_lacks = match m.page {
-            Page::Overview => false,
+            Page::Overview | Page::Disk => false,
             Page::Fixes => m.fixes.is_none() || m.history.is_none(),
             Page::Apps => {
                 m.apps.is_none()
@@ -235,12 +238,13 @@ impl Core {
             return false;
         }
         let arrived = self.poll_offers()
+            | self.poll_disk()
             | self.poll_preparing()
             | self.check_watch()
             | self.poll_traces()
             | self.remove_some();
         if !self.missing() {
-            // Only the search of offers is going: nothing to read, nothing blocks.
+            // Only work in the background is going: nothing to read, nothing blocks.
             self.pending = self.still_polling();
             self.model.busy = false;
             return arrived;

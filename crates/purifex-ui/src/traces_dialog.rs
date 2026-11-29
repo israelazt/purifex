@@ -20,7 +20,7 @@ pub(crate) fn traces_view(m: &Model, report: &CleanReport) -> DialogView {
     let name = report.app.clone();
     let all_checked = rows.iter().all(|r| r.checked || r.locked);
     DialogView {
-        width: 900.0,
+        width: crate::wizard_dialog::WIDTH,
         icon: "trash-2",
         tone: Tone::Amber,
         title: format!("Restos de {name}"),

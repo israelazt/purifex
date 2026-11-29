@@ -109,6 +109,9 @@ fn busy_of(m: &Model, wizard: &Wizard) -> Busy {
     Busy::None
 }
 
+/// Every step of the way is as wide as the list of traces, so the window does not jump.
+pub(crate) const WIDTH: f32 = 900.0;
+
 type Step = (usize, String, String, Vec<Btn>);
 
 /// No buttons: it cannot be stopped halfway. Closing the window hides it and it goes on.
@@ -201,7 +204,7 @@ fn ask_step(app: &str) -> Step {
 
 fn window(step: usize, title: String, body: String, buttons: Vec<Btn>) -> DialogView {
     DialogView {
-        width: 760.0,
+        width: WIDTH,
         icon: if step == 3 { "circle-check" } else { "trash-2" },
         tone: if step == 3 { Tone::Green } else { Tone::Amber },
         title,
@@ -378,6 +381,42 @@ mod tests {
                 Action::RetryUninstall("HKLM64:Zed".into())
             ]
         );
+    }
+
+    #[test]
+    fn every_step_of_the_way_is_as_wide_as_the_list_of_traces() {
+        let wizard = || Wizard::new("Zed");
+        let report = |proposed| purifex_domain::cleanup_log::CleanReport {
+            app: "Zed".into(),
+            proposed,
+            ..Default::default()
+        };
+        let mut states = vec![model(wizard())];
+        let mut waiting = model(wizard());
+        waiting.waiting = true;
+        let mut finding = model(wizard());
+        finding.finding = Some("Zed".into());
+        let mut nothing = model(wizard());
+        nothing.traces = Some(report(vec![]));
+        let ended = model(Wizard {
+            done: Some(Removed {
+                removed: 1,
+                failed: 0,
+                bytes: 0,
+            }),
+            ..wizard()
+        });
+        let left = model(Wizard {
+            left_installed: Some("HKLM64:Zed".into()),
+            ..wizard()
+        });
+        states.extend([waiting, finding, nothing, ended, left]);
+        for m in &states {
+            assert_eq!(view(m).unwrap().width, 900.0);
+        }
+        let listed = report(vec![Default::default()]);
+        let list = crate::traces_dialog::traces_view(&model(wizard()), &listed);
+        assert_eq!(list.width, 900.0);
     }
 
     #[test]

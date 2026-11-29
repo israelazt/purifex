@@ -560,6 +560,8 @@ Lo primero que se nota:
   a la cuarentena (642 MB), 2 no se pudieron quitar», nunca «liberados» (U6). «Devolver todo» está
   en ese paso. Añadido al texto de E.1 el tamaño, que es la cifra que pide M.12. Captura
   `wizard done` revisada.
+- 2026-11-29 · M.14, primera parte (B.1): todos los pasos del asistente miden 900, con una sola
+  constante y un test que los recorre.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

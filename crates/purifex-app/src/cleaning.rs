@@ -7,13 +7,12 @@
 
 use std::sync::Arc;
 
-use purifex_domain::app_traces::{simple, Trace};
+use purifex_domain::app_traces::Trace;
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::cleanup_log::{
     is_purged, is_restored, next_seq, CleanReport, CleanupEntry, CleanupState,
 };
 use purifex_domain::date::Date;
-use purifex_domain::forced::{forced_app, installed_there, is_path};
 use purifex_domain::ports::{
     Backups, CleanupStore, Clock, Processes, RestorePoints, SeedProbe, TraceFinder, Uninstaller,
 };
@@ -25,12 +24,14 @@ mod closing;
 mod forcing;
 mod junk;
 mod logging;
+mod naming;
 mod purging;
 mod rebooting;
 mod removing;
 mod restoring;
 mod searching;
 mod uninstalling;
+pub use naming::find;
 pub use removing::RemovalStart;
 pub use searching::SearchJob;
 pub use uninstalling::{Prepared, UninstallJob};
@@ -52,35 +53,6 @@ pub struct Cleaning {
     /// The logs of installations: what they name for the app is evidence.
     logs: Option<Box<dyn purifex_domain::ports::InstallLogs>>,
     junk: Option<Box<dyn purifex_domain::ports::JunkFinder>>,
-}
-
-/// The app that `query` names (its id, its name, or a part of it that only one has).
-pub fn find<'a>(apps: &'a [InstalledApp], query: &str) -> Result<&'a InstalledApp, String> {
-    let q = query.trim().to_lowercase();
-    if q.is_empty() {
-        return Err("falta el nombre de la app".into());
-    }
-    if let Some(app) = apps
-        .iter()
-        .find(|a| a.id.to_lowercase() == q || a.name.to_lowercase() == q)
-    {
-        return Ok(app);
-    }
-    let matching: Vec<&InstalledApp> = apps
-        .iter()
-        .filter(|a| a.name.to_lowercase().contains(&q))
-        .collect();
-    match matching.as_slice() {
-        [one] => Ok(one),
-        [] => Err(format!("no hay ninguna app que se llame «{query}»")),
-        many => {
-            let names: Vec<&str> = many.iter().take(5).map(|a| a.name.as_str()).collect();
-            Err(format!(
-                "«{query}» coincide con varias apps ({}…): escribe el nombre completo",
-                names.join(", ")
-            ))
-        }
-    }
 }
 
 /// What removing a selection of traces did: the entries logged, and what could not be
@@ -186,58 +158,6 @@ impl Cleaning {
     /// traces can be looked for (the system no longer knows it).
     pub fn remember(&mut self, app: &InstalledApp) -> Result<(), String> {
         self.store()?.remember(app)
-    }
-
-    /// The app to clean: one still installed (`true`); or one that is gone, either
-    /// remembered (its uninstaller was started here, or it was seen to disappear) or
-    /// known only by the name the user gives, which is then searched strictly.
-    fn resolve(
-        &self,
-        apps: &[InstalledApp],
-        all: &[InstalledApp],
-        query: &str,
-    ) -> Result<(InstalledApp, bool), String> {
-        if let Ok(app) = find(apps, query) {
-            return Ok((app.clone(), true));
-        }
-        // A name that fits something still installed (even if several do) is never
-        // taken for an uninstalled app: its folders are in use.
-        let wanted = simple(query);
-        let overlaps = |name: &str| {
-            let n = simple(name);
-            !n.is_empty()
-                && !wanted.is_empty()
-                && (n.contains(&wanted) || (n.len() >= 4 && wanted.contains(&n)))
-        };
-        if !is_path(query) && all.iter().any(|a| overlaps(&a.name)) {
-            return Err(format!(
-                "«{query}» coincide con una app que sigue instalada: escribe su nombre completo"
-            ));
-        }
-        let q = query.trim().to_lowercase();
-        let store = self
-            .store
-            .as_ref()
-            .ok_or("esta versión no puede limpiar restos")?;
-        let remembered = store.remembered()?.into_iter().rev().find(|a| {
-            a.name.to_lowercase() == q
-                || a.id.to_lowercase() == q
-                || a.name.to_lowercase().contains(&q)
-        });
-        if let Some(app) = remembered {
-            return Ok((app, false));
-        }
-        // Never seen: only what the person wrote is known (a name, a folder or a `.exe`).
-        // The rules of the domain still apply: what is too short, too common or too broad
-        // to be safe is refused, and so is a folder that an installed app uses.
-        let unknown = forced_app(query)?;
-        if let Some(other) = installed_there(&unknown, all) {
-            return Err(format!(
-                "esa carpeta es de {}, que sigue instalada: sus archivos están en uso",
-                other.name
-            ));
-        }
-        Ok((unknown, false))
     }
 
     /// Looks for the traces; with `confirmed` and the app gone, removes them to the
@@ -364,21 +284,6 @@ mod tests {
     const DATA: &str = r"C:\Users\u\AppData\Roaming\Discord";
     const LOCAL: &str = r"C:\Users\u\AppData\Local\Discord";
 
-    #[test]
-    fn an_app_is_found_by_name_by_a_part_only_it_has_and_never_by_a_guess() {
-        let apps = vec![app("Discord", "D"), app("Git", "G"), app("Git LFS", "G")];
-        assert_eq!(find(&apps, "discord").unwrap().name, "Discord");
-        assert_eq!(find(&apps, "cord").unwrap().name, "Discord");
-        assert_eq!(
-            find(&apps, "Git").unwrap().name,
-            "Git",
-            "the exact name wins over a longer one"
-        );
-        assert!(find(&apps, "gi").unwrap_err().contains("varias apps"));
-        assert!(find(&apps, "nada").unwrap_err().contains("no hay ninguna"));
-        assert!(find(&apps, " ").is_err());
-    }
-
     struct FakeProbe;
 
     impl SeedProbe for FakeProbe {
@@ -426,7 +331,9 @@ mod tests {
             1,
             "remembered for the cleaning"
         );
-        let err = c.uninstall(&apps, "Visual C++").unwrap_err();
+        let err = c
+            .uninstall(&apps, "Microsoft Visual C++ 2015 Redistributable")
+            .unwrap_err();
         assert!(err.contains("no se desinstala desde aquí"));
         assert_eq!(
             log.borrow().launched.len(),
@@ -714,7 +621,9 @@ mod tests {
         // What Windows needs, and what has no entry of its own, is refused before any change.
         let (mut c, log) = cleaning(vec![]);
         let runtime = vec![app("Microsoft Visual C++ 2015", "Microsoft Corporation")];
-        let err = c.force_uninstall(&runtime, "Visual C++").unwrap_err();
+        let err = c
+            .force_uninstall(&runtime, "Microsoft Visual C++ 2015")
+            .unwrap_err();
         assert!(err.contains("no se quita"), "{err}");
         let store = vec![InstalledApp {
             id: "Cool_1_x64__abc".into(),
@@ -722,7 +631,7 @@ mod tests {
             kind: purifex_domain::apps::AppKind::Store,
             ..Default::default()
         }];
-        let err = c.force_uninstall(&store, "Cool").unwrap_err();
+        let err = c.force_uninstall(&store, "Cool Store App").unwrap_err();
         assert!(err.contains("entrada propia"), "{err}");
         assert!(log.borrow().removed.is_empty());
         // An entry that cannot be taken out (no permission) is an error, not a half job.

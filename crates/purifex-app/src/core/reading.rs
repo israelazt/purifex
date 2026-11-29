@@ -156,6 +156,13 @@ impl Core {
         if self.model.wizard.as_ref().is_none_or(|w| w.app != name) {
             self.model.wizard = Some(purifex_domain::view::Wizard::new(name));
         }
+        // The list of another app is never shown: its buttons would act on that app.
+        if !report.is_about(name) {
+            (self.model.traces, self.model.running) = (None, None);
+            (self.model.traces_open, self.model.message) = (false, None);
+            self.model.error = Some(report.not_the_asked_one(name));
+            return;
+        }
         self.model.running = self.running_programs_of(name, report.still_installed);
         self.model.traces_open = !report.proposed.is_empty();
         // What only resembles the app is a guess: it starts unchecked, for the person to look at.

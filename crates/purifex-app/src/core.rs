@@ -2288,6 +2288,68 @@ mod tests {
         );
     }
 
+    /// A core whose disk has the folder of «Fex Sonda» and the one of its neighbour.
+    fn sonda_core(
+        installed: &crate::testing::FakeApps,
+    ) -> (
+        Core,
+        std::rc::Rc<std::cell::RefCell<crate::testing::CleanLog>>,
+    ) {
+        let found = ["Fex Sonda", "Fex Sonda Vecina"]
+            .map(|name| purifex_domain::app_traces::Candidate {
+                location: format!(r"C:\ProgramData\{name}"),
+                bytes: 10,
+                ..Default::default()
+            })
+            .to_vec();
+        core_finding(installed, crate::testing::FakeProcesses::default(), found)
+    }
+
+    #[test]
+    fn uninstalling_an_app_leads_to_its_own_traces_never_to_a_neighbour_with_a_longer_name() {
+        let installed = crate::testing::FakeApps::default();
+        for name in ["Fex Sonda", "Fex Sonda Vecina"] {
+            installed.0.borrow_mut().push(fake_app(name));
+        }
+        let (mut c, _) = sonda_core(&installed);
+        settle(&mut c);
+        c.apply(Action::Go(Page::Apps));
+        settle(&mut c);
+        c.apply(Action::AskUninstall("HKLM64:Fex Sonda".into()));
+        c.apply(Action::Confirm);
+        prepared(&mut c);
+        remove(&installed, "Fex Sonda");
+        tick_until(&mut c, |c| c.model().traces.is_some());
+        let report = c.model().traces.as_ref().unwrap();
+        assert_eq!(report.app, "Fex Sonda");
+        assert!(!report.still_installed);
+        let places: Vec<&str> = report
+            .proposed
+            .iter()
+            .map(|t| t.location.as_str())
+            .collect();
+        assert_eq!(places, [r"C:\ProgramData\Fex Sonda"]);
+    }
+
+    #[test]
+    fn the_traces_of_another_app_are_never_shown_in_the_place_of_the_asked_one() {
+        let installed = crate::testing::FakeApps::default();
+        let (mut c, log) = sonda_core(&installed);
+        log.borrow_mut()
+            .remembered
+            .push(fake_app("Fex Sonda Vecina"));
+        settle(&mut c);
+        c.apply(Action::Go(Page::Apps));
+        settle(&mut c);
+        c.apply(Action::FindTraces("Fex Sonda".into()));
+        settle(&mut c);
+        assert!(c.model().traces.is_none() && !c.model().traces_open);
+        let error = c.model().error.as_deref().unwrap();
+        assert!(error.starts_with("No encuentro «Fex Sonda»"), "{error}");
+        assert!(error.contains("«Fex Sonda Vecina»"), "{error}");
+        assert_eq!(c.model().wizard.as_ref().unwrap().app, "Fex Sonda");
+    }
+
     fn remove(installed: &crate::testing::FakeApps, name: &str) {
         installed.0.borrow_mut().retain(|a| a.name != name);
     }

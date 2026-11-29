@@ -94,6 +94,24 @@ pub struct CleanReport {
 }
 
 impl CleanReport {
+    /// Whether this is the report of what was asked for: the same name (whatever its case),
+    /// or, for something that is not installed, the folder or `.exe` the person pointed at.
+    pub fn is_about(&self, asked: &str) -> bool {
+        let asked = asked.trim().trim_matches('"');
+        self.app.to_lowercase() == asked.to_lowercase()
+            || (!self.still_installed && crate::forced::is_path(asked))
+    }
+
+    /// What to tell the person when the report is of another app than the one asked for.
+    pub fn not_the_asked_one(&self, asked: &str) -> String {
+        let other = &self.app;
+        if self.still_installed {
+            format!("No encuentro «{asked}». La app de nombre parecido, «{other}», sigue instalada y no se toca.")
+        } else {
+            format!("No encuentro «{asked}». Lo más parecido es «{other}», que ya no está instalada: para ver sus restos, busca su nombre completo.")
+        }
+    }
+
     /// What to tell the person when the search could not read the profile of someone else of
     /// this computer: only their own was looked at. `None` when everything was read.
     pub fn other_users_note(&self) -> Option<String> {
@@ -267,6 +285,23 @@ pub fn cleanup_to_text(entries: &[CleanupEntry]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_report_is_about_what_was_asked_by_whole_name_or_by_the_path_of_something_gone() {
+        let mut report = CleanReport {
+            app: "OBS Studio".into(),
+            ..Default::default()
+        };
+        assert!(report.is_about("obs studio"));
+        assert!(!report.is_about("OBS"));
+        assert!(report
+            .not_the_asked_one("OBS")
+            .contains("ya no está instalada"));
+        assert!(report.is_about(r"D:\Apps\obs"), "forced by its folder");
+        report.still_installed = true;
+        assert!(!report.is_about(r"D:\Apps\obs"));
+        assert!(report.not_the_asked_one("OBS").contains("sigue instalada"));
+    }
+
     #[test]
     fn the_report_says_that_only_the_users_own_profile_was_looked_at_when_others_were_unreadable() {
         let mut report = CleanReport::default();

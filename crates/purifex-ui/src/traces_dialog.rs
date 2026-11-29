@@ -54,6 +54,10 @@ fn buttons(m: &Model, report: &CleanReport, checked: usize) -> Vec<Btn> {
         action: Some(Action::CloseTraces),
     };
     if report.still_installed {
+        // Uninstalling is offered only for the app the assistant was asked about.
+        if m.wizard.as_ref().is_some_and(|w| !report.is_about(&w.app)) {
+            return vec![close];
+        }
         let id = m
             .apps
             .iter()
@@ -205,4 +209,35 @@ fn row_detail(t: &Trace, without_admin: bool) -> String {
         detail.push_str(" · requiere administrador");
     }
     detail
+}
+
+#[cfg(test)]
+mod tests {
+    use purifex_domain::view::Wizard;
+
+    use super::*;
+
+    #[test]
+    fn uninstalling_is_never_offered_for_an_app_other_than_the_one_of_the_assistant() {
+        let report = CleanReport {
+            app: "Fex Sonda Vecina".into(),
+            still_installed: true,
+            ..Default::default()
+        };
+        let labels = |asked: &str| -> Vec<String> {
+            let model = Model {
+                wizard: Some(Wizard::new(asked)),
+                ..Model::default()
+            };
+            buttons(&model, &report, 0)
+                .into_iter()
+                .map(|b| b.label)
+                .collect()
+        };
+        assert_eq!(labels("Fex Sonda"), ["Cerrar"]);
+        assert_eq!(
+            labels("fex sonda vecina"),
+            ["Cerrar", "Desinstalar y limpiar"]
+        );
+    }
 }

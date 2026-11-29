@@ -495,6 +495,13 @@ Lo primero que se nota:
   abajo.
 - 2026-11-28 · El autor delega las decisiones (Opus 5.5): M1, M2 y M3 aceptadas; M8, M9 y M10
   nuevas. El plan sigue en «Para el 2026-11-29».
+- 2026-11-29 · U.1 hecha (Sonnet 5.5): `tools/install.ps1`, con `-Remove`. Comprobado en el PC:
+  el acceso directo de Inicio abre la copia (`Programs\Purifex`); con ella abierta, instalar y
+  quitar avisan con el proceso y no cambian nada; `cargo build --release` compila con ella abierta;
+  `-Remove` deja los datos. `respond.ps1`, 8 s en reposo: 0 esperas de más de 100 ms. **Añadido:**
+  el programa es de consola y el acceso directo abría una consola vacía al lado; la ventana cierra
+  ahora la consola que sea solo suya (`close_own_console`), y la de un terminal se queda.
+  Reiniciar como administrador ya usaba `current_exe`.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

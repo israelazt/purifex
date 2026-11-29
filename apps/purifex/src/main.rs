@@ -134,6 +134,9 @@ fn serve_mcp(app: &mut dyn purifex_app::Services) {
 /// The window (or the screenshot of it).
 #[cfg(windows)]
 fn open_window(app: impl purifex_app::Services + 'static, options: purifex_app::UiOptions) {
+    if options.screenshot.is_none() {
+        purifex_platform::close_own_console();
+    }
     if let Err(error) = shell::run(Box::new(app), options) {
         purifex_domain::log_error!("{error}");
         std::process::exit(1);

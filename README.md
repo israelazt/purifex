@@ -4,6 +4,16 @@ Una app de Windows que mide qué limita el rendimiento de tu PC (y, más adelant
 
 ## Compilar y ejecutar
 
+Para usarlo, instala una copia (sin administrador):
+
+```
+powershell -ExecutionPolicy Bypass -File tools/install.ps1
+```
+
+Compila, copia `purifex.exe` a `%LOCALAPPDATA%\Programs\Purifex\` y deja «Purifex» en el menú Inicio. Para actualizarla, ejecútalo otra vez con Purifex cerrado. No aparece en «Aplicaciones instaladas»: se quita con `tools/install.ps1 -Remove`, que borra el programa y el acceso directo (lo que Purifex guarda en `%LOCALAPPDATA%\Purifex\`, la cuarentena incluida, se queda).
+
+Para desarrollar:
+
 ```
 cargo build --release
 target\release\purifex.exe help
@@ -42,17 +52,17 @@ Tu IA puede leer el último análisis guardado y decirte qué podrías quitar. E
 
 > **Privacidad:** las rutas que la IA consulte, que pueden incluir tu nombre de usuario y nombres de proyectos, llegan al proveedor del modelo que uses.
 
-1. Compila (`cargo build --release -p purifex`) y haz un análisis (botón «Analizar disco» o `purifex disk scan`).
-2. Añade el servidor a tu cliente. Con Claude Code, cambiando la ruta por la de tu copia:
+1. Instala la copia (`tools/install.ps1`) y haz un análisis (botón «Analizar disco»).
+2. Añade el servidor a tu cliente. Con Claude Code, usa la orden que el script escribe al acabar, con la ruta de la copia instalada:
 
    ```
-   claude mcp add purifex -- "C:\ruta\a\purifex\target\release\purifex.exe" mcp
+   claude mcp add --scope user purifex -- "C:\Users\<tú>\AppData\Local\Programs\Purifex\purifex.exe" mcp
    ```
 
    Para otro cliente: el comando es `purifex.exe` y su único argumento, `mcp` (entrada y salida estándar).
 3. Pregunta: «Usa Purifex: ¿por qué está lleno mi disco y qué podría quitar?».
 
-Antes de quitar algo, comprueba la respuesta en la página Disco y cierra los programas que lo usen. Mientras tu cliente tenga el servidor abierto, Windows no deja reemplazar ese `purifex.exe`: ciérralo antes de volver a compilar.
+Antes de quitar algo, comprueba la respuesta en la página Disco y cierra los programas que lo usen. Mientras tu cliente tenga el servidor abierto, Windows no deja reemplazar ese `purifex.exe`: ciérralo antes de actualizar la copia. Compilar no se ve afectado, porque la copia no es la de `target`.
 
 ## Más
 

@@ -90,7 +90,7 @@ pub use inventory::SetupApiInventory;
 #[cfg(windows)]
 pub use junk::WindowsJunk;
 #[cfg(windows)]
-pub use log_console::install_stderr_log;
+pub use log_console::{close_own_console, install_stderr_log};
 #[cfg(windows)]
 pub use nt_query::running_programs;
 #[cfg(windows)]

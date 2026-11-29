@@ -41,6 +41,8 @@ windows = { workspace = true, features = [
     "Win32_Storage_FileSystem",
     "Win32_Security",
     "Win32_System_Threading",
+    # The console of its own that the window closes.
+    "Win32_System_Console",
     "Win32_System_Diagnostics_ToolHelp",
     # The memory the disk probe used (examples/disk_probe.rs).
     "Win32_System_ProcessStatus",

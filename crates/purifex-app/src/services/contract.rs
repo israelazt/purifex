@@ -104,6 +104,8 @@ pub trait Services {
     fn end_batch(&mut self);
     /// Starts the uninstaller of an app (by name or id), after asking Windows for a restore point.
     fn uninstall_app(&mut self, query: &str) -> Result<Started, String>;
+    /// Whether the uninstaller of a listed app can be started, before asking to uninstall.
+    fn check_uninstaller(&mut self, app: &InstalledApp) -> Result<(), String>;
     /// Starts preparing to uninstall an app the window already lists, without waiting. The
     /// uninstaller is started by `poll_uninstall` once the safety nets are ready.
     fn start_uninstall(&mut self, app: &InstalledApp) -> Result<(), String>;

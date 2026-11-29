@@ -39,11 +39,21 @@ fn init_com() {
 /// app is gone, as it does for a classic uninstaller.
 pub struct StoreUninstaller;
 
+/// Windows removes a package by its full name: there is no program to look for.
+fn is_package(app: &InstalledApp) -> Result<(), String> {
+    if app.kind != AppKind::Store || app.id.is_empty() {
+        return Err("esto no es un paquete de la Tienda".into());
+    }
+    Ok(())
+}
+
 impl Uninstaller for StoreUninstaller {
+    fn check(&self, app: &InstalledApp) -> Result<(), String> {
+        is_package(app)
+    }
+
     fn launch(&self, app: &InstalledApp) -> Result<(), String> {
-        if app.kind != AppKind::Store || app.id.is_empty() {
-            return Err("esto no es un paquete de la Tienda".into());
-        }
+        is_package(app)?;
         let full_name = app.id.clone();
         std::thread::Builder::new()
             .name("store-remove".into())

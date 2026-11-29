@@ -73,6 +73,14 @@ impl Cleaning {
         })
     }
 
+    /// Whether the uninstaller of the app can be started. It only looks.
+    pub fn check_uninstaller(&self, app: &InstalledApp) -> Result<(), String> {
+        match &self.launcher {
+            Some(launcher) => launcher.check(app),
+            None => Err("esta versión no sabe desinstalar".into()),
+        }
+    }
+
     /// The quick part: which app, whether it may be uninstalled and whether this can.
     pub fn prepare_uninstall(
         &self,
@@ -83,9 +91,8 @@ impl Cleaning {
         if let Some(why) = app.protection() {
             return Err(format!("{} no se desinstala desde aquí: {why}", app.name));
         }
-        if self.launcher.is_none() {
-            return Err("esta versión no sabe desinstalar".into());
-        }
+        // Before anything else: no restore point for an uninstaller that cannot start.
+        self.check_uninstaller(&app)?;
         Ok(UninstallJob {
             app,
             probe: self.probe.clone(),

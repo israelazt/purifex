@@ -418,6 +418,20 @@ mod tests {
     }
 
     #[test]
+    fn without_its_uninstaller_no_restore_point_is_asked_for_and_nothing_starts() {
+        use crate::testing::FakeRestorePoints;
+        let (c, log) = cleaning(vec![]);
+        let points = FakeRestorePoints::default();
+        let mut c = c.with_restore_points(Box::new(points.clone()));
+        log.borrow_mut().no_uninstaller.push("Discord".into());
+        let apps = vec![app("Discord", "Discord Inc.")];
+        let error = c.uninstall(&apps, "Discord").unwrap_err();
+        assert!(error.contains("no está en su sitio"), "{error}");
+        assert!(points.asked.lock().unwrap().is_empty());
+        assert!(log.borrow().launched.is_empty() && log.borrow().remembered.is_empty());
+    }
+
+    #[test]
     fn a_restore_point_is_asked_for_before_the_uninstaller_and_a_failure_does_not_stop_it() {
         use crate::testing::FakeRestorePoints;
         let (c, log) = cleaning(vec![]);

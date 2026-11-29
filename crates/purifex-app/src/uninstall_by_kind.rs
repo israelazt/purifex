@@ -15,12 +15,22 @@ impl UninstallByKind {
     }
 }
 
-impl Uninstaller for UninstallByKind {
-    fn launch(&self, app: &InstalledApp) -> Result<(), String> {
+impl UninstallByKind {
+    fn way_of(&self, app: &InstalledApp) -> &dyn Uninstaller {
         match app.kind {
-            AppKind::Desktop => self.desktop.launch(app),
-            AppKind::Store => self.store.launch(app),
+            AppKind::Desktop => self.desktop.as_ref(),
+            AppKind::Store => self.store.as_ref(),
         }
+    }
+}
+
+impl Uninstaller for UninstallByKind {
+    fn check(&self, app: &InstalledApp) -> Result<(), String> {
+        self.way_of(app).check(app)
+    }
+
+    fn launch(&self, app: &InstalledApp) -> Result<(), String> {
+        self.way_of(app).launch(app)
     }
 }
 
@@ -33,6 +43,9 @@ mod tests {
 
     struct Tagged(&'static str, Rc<RefCell<Vec<String>>>);
     impl Uninstaller for Tagged {
+        fn check(&self, _: &InstalledApp) -> Result<(), String> {
+            Ok(())
+        }
         fn launch(&self, app: &InstalledApp) -> Result<(), String> {
             self.1.borrow_mut().push(format!("{}:{}", self.0, app.name));
             Ok(())

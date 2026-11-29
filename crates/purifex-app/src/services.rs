@@ -325,6 +325,10 @@ where
         self.cleaning.uninstall(&apps, query)
     }
 
+    fn check_uninstaller(&mut self, app: &InstalledApp) -> Result<(), String> {
+        self.cleaning.check_uninstaller(app)
+    }
+
     fn start_uninstall(&mut self, app: &InstalledApp) -> Result<(), String> {
         self.prepare(app)
     }

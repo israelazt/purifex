@@ -122,12 +122,29 @@ fn uninstall_view(m: &Model, id: &str) -> DialogView {
         .flatten()
         .find(|a| a.id == id)
         .map_or(id, |a| a.name.as_str());
+    if let Some(why) = &m.uninstall_blocked {
+        return blocked_view(name, why, id);
+    }
     confirm_view(
         format!("¿Desinstalar {name}?"),
         "Se abrirá su desinstalador oficial y lo terminas tú en su ventana. Cuando termine, Purifex busca lo que deje y te lo muestra.",
         "Desinstalar",
         "trash-2",
     )
+}
+
+/// The uninstaller is gone: why, and the forced uninstall in the place of «Desinstalar».
+fn blocked_view(name: &str, why: &str, id: &str) -> DialogView {
+    let mut view = confirm_view(
+        format!("No se puede desinstalar {name}"),
+        why,
+        "Desinstalación forzada",
+        "zap",
+    );
+    if let Some(forced) = view.buttons.last_mut() {
+        forced.action = Some(Action::AskForceUninstall(id.to_string()));
+    }
+    view
 }
 
 /// The question before a forced uninstall: what it does and when it is for.
@@ -410,6 +427,25 @@ mod tests {
             }),
             ..Model::default()
         }
+    }
+
+    #[test]
+    fn without_its_uninstaller_the_question_offers_the_forced_uninstall_instead() {
+        let m = Model {
+            confirm: Some(Confirm::Uninstall("HKLM64:Vecina".into())),
+            uninstall_blocked: Some("No está en su sitio.".into()),
+            ..Model::default()
+        };
+        let v = view(&m).unwrap();
+        assert_eq!(v.body, "No está en su sitio.");
+        let actions: Vec<_> = v.buttons.iter().filter_map(|b| b.action.clone()).collect();
+        assert_eq!(
+            actions,
+            [
+                Action::CancelConfirm,
+                Action::AskForceUninstall("HKLM64:Vecina".into())
+            ]
+        );
     }
 
     /// A report with `files` folders and `registry` values of one key (their size in `bytes`).

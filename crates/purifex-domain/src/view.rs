@@ -143,6 +143,8 @@ pub struct Model {
     pub history: Option<Vec<HistoryEntry>>,
     /// Waiting for the user to confirm a change.
     pub confirm: Option<Confirm>,
+    /// Why the app in `confirm` cannot be uninstalled: its uninstaller is not there.
+    pub uninstall_blocked: Option<String>,
     /// What the last change did (shown until the user goes elsewhere).
     pub notice: Option<FixReport>,
     /// The recording shown in the Sessions page.

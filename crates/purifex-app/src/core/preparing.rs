@@ -4,12 +4,20 @@
 use std::time::Instant;
 
 use purifex_domain::safeguard::Started;
-use purifex_domain::view::{Preparing, Wizard};
+use purifex_domain::view::{Confirm, Preparing, Wizard};
 
 use super::Core;
 use crate::services::UninstallPolled;
 
 impl Core {
+    /// Asks to uninstall an app, saying instead why it cannot be if its uninstaller is gone.
+    pub(super) fn ask_uninstall(&mut self, id: String) {
+        let app = self.model.apps.iter().flatten().find(|a| a.id == id);
+        self.model.uninstall_blocked =
+            app.and_then(|app| self.services.check_uninstaller(app).err());
+        self.ask(Confirm::Uninstall(id));
+    }
+
     /// Uninstalls an app the window lists, after the person confirmed.
     pub(super) fn uninstalled(&mut self, id: &str) {
         let Some(app) = self

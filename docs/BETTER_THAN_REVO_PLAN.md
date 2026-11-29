@@ -505,6 +505,12 @@ Lo primero que se nota:
 - 2026-11-29 · M.4b hecha: indicador de radio 13 dentro de la caja, que no dibuja icono mientras
   gira; «Dejar de esperar» usa `circle-stop` (no estaba en el repo: añadido de Lucide). Test de las
   12 rayas dentro de la caja y captura `wizard waiting` revisada.
+- 2026-11-29 · M.12b hecha: `Uninstaller::check` solo mira. Falla si el programa, dado con su ruta
+  completa, no está o está vacío; `msiexec`, `rundll32`, un nombre sin ruta y lo que no se puede
+  mirar los decide Windows. Se comprueba **al pedir** desinstalar (la pregunta dice por qué no y
+  ofrece «Desinstalación forzada») y otra vez en `prepare_uninstall`, antes del punto de
+  restauración (lote, línea de órdenes). **Sin probar en la ventana real** (hay que pulsar, con una
+  Vecina de desinstalador vacío o borrado).
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

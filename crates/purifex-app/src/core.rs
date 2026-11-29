@@ -103,7 +103,7 @@ impl Core {
             Action::BrowseDisk(change) => self.model.disk_nav.apply(change),
             Action::OpenDiskFolder(names) => self.disk_folder_opened(&names),
             Action::OpenPage(url) => self.open_page(&url),
-            Action::AskUninstall(id) => self.ask(Confirm::Uninstall(id)),
+            Action::AskUninstall(id) => self.ask_uninstall(id),
             Action::AskClean(name) => self.ask(Confirm::Clean(name)),
             Action::AskCleanAll(name) => self.ask(Confirm::CleanAll(name)),
             Action::AskFix(id) => self.ask(Confirm::Apply(id)),
@@ -2335,6 +2335,31 @@ mod tests {
             .map(|t| t.location.as_str())
             .collect();
         assert_eq!(places, [r"C:\ProgramData\Fex Sonda"]);
+    }
+
+    #[test]
+    fn an_uninstaller_that_is_gone_is_said_in_the_question_and_nothing_is_prepared() {
+        let installed = crate::testing::FakeApps::default();
+        installed.0.borrow_mut().push(fake_app("Fex Sonda Vecina"));
+        let (mut c, log) = sonda_core(&installed);
+        log.borrow_mut()
+            .no_uninstaller
+            .push("Fex Sonda Vecina".into());
+        settle(&mut c);
+        c.apply(Action::Go(Page::Apps));
+        settle(&mut c);
+        let id = "HKLM64:Fex Sonda Vecina".to_string();
+        c.apply(Action::AskUninstall(id));
+        assert!(c
+            .model()
+            .uninstall_blocked
+            .as_deref()
+            .is_some_and(|why| why.contains("no está en su sitio")));
+        // Even if it is confirmed (a key), nothing starts.
+        c.apply(Action::Confirm);
+        assert!(c.model().preparing.is_none() && c.model().wizard.is_none());
+        assert!(c.model().error.is_some());
+        assert!(log.borrow().launched.is_empty() && log.borrow().remembered.is_empty());
     }
 
     #[test]

@@ -147,7 +147,7 @@ fn parent(path: &str) -> Option<String> {
 }
 
 /// The program path at the start of a command (`"C:\x\u.exe" /S` or `C:\x\u.exe /S`).
-fn command_path(command: &str) -> Option<String> {
+pub fn command_path(command: &str) -> Option<String> {
     let c = command.trim();
     if let Some(rest) = c.strip_prefix('"') {
         return rest.split('"').next().map(String::from);

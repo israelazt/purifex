@@ -131,6 +131,9 @@ pub trait SeedProbe: Send + Sync {
 
 /// Starts the uninstaller that the app registered (and does not wait for it).
 pub trait Uninstaller {
+    /// Whether the uninstaller the app registered can be started: its program is there. It
+    /// only looks; the error says why not, in words for the person.
+    fn check(&self, app: &crate::apps::InstalledApp) -> Result<(), String>;
     fn launch(&self, app: &crate::apps::InstalledApp) -> Result<(), String>;
 }
 

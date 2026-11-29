@@ -332,6 +332,8 @@ pub struct CleanLog {
     pub stuck_purge: Vec<u64>,
     /// How long each removal takes (to see a removal go in slices).
     pub remove_delay_ms: u64,
+    /// The apps whose uninstaller is not where they say.
+    pub no_uninstaller: Vec<String>,
 }
 
 pub struct FakeCleaning(pub Rc<RefCell<CleanLog>>);
@@ -348,6 +350,16 @@ impl purifex_domain::ports::TraceFinder for FakeFinder {
 }
 
 impl purifex_domain::ports::Uninstaller for FakeCleaning {
+    fn check(&self, app: &purifex_domain::apps::InstalledApp) -> Result<(), String> {
+        if self.0.borrow().no_uninstaller.contains(&app.name) {
+            return Err(format!(
+                "El desinstalador de {} no está en su sitio.",
+                app.name
+            ));
+        }
+        Ok(())
+    }
+
     fn launch(&self, app: &purifex_domain::apps::InstalledApp) -> Result<(), String> {
         self.0.borrow_mut().launched.push(app.name.clone());
         Ok(())

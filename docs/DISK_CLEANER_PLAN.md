@@ -1,7 +1,8 @@
 # Purifex · Disco: qué lo ocupa, qué cambió y qué se puede limpiar (plan, 2026-11-28)
 
-> Estado: **solo plan**. D1, D2 y D3 las aprobó el autor el 2026-11-28. Lo marcado «sin verificar»
-> tiene una tarea de investigación antes del código.
+> Estado: **solo plan**, revisado el 2026-11-28 (ver «Revisión» al final). D1, D2 y D3 las aprobó
+> el autor el 2026-11-28. Lo marcado «sin verificar» tiene una tarea de investigación antes del
+> código.
 
 ## Cómo usar este plan (para quien lo ejecuta)
 
@@ -88,6 +89,9 @@ el tamaño lógico y **no descartó enlaces duros**.
   `Volsnap` 33). Su tamaño no se pudo medir sin administrador.
 - Los 10,3 GB de diferencia son el **mínimo** sin explicar: si hay enlaces duros contados dos
   veces (pnpm, uv, `WinSxS`; sin verificar), la diferencia real es mayor.
+- La carpeta de datos de Purifex (`%LOCALAPPDATA%\Purifex`) ocupa unos **504 MB**, casi todo
+  `edge-profile` (499 MB); la cuarentena, 5 MB. La página tiene que mostrar también lo que ocupa
+  el propio Purifex (1.5).
 
 ## Conceptos nuevos (en `domain/disk/`)
 
@@ -119,9 +123,16 @@ y espacio libre), `DiskSnapshots` (guardar, listar y leer fotos) y, en el bloque
    comprimido, un enlace de carpeta (junction) y una ruta de más de 260 caracteres.
 4. Medir en C:, en frío y en caliente: segundos, memoria máxima, con 1, 4 y 8 hilos, y lo que
    cuesta recordar los identificadores para contar cada archivo una vez.
+5. **Contar una vez los enlaces duros cuesta memoria.** `FILE_ID_BOTH_DIR_INFO` trae el
+   identificador del archivo, pero **no** cuántos enlaces tiene (según la documentación; sin
+   verificar). Como no se sabe de antemano cuáles se repiten, hay que recordar el identificador
+   de **todos** los archivos del volumen: unos 5 millones en este PC. Medir dos formas: un
+   `HashSet<u64>` mientras se recorre, y un `Vec<u64>` que se ordena al final y se recorre una vez
+   (unos 40 MB). Las dos, por volumen: el mismo número en otro disco es otro archivo.
 
 **Hecho cuando:** este documento tiene la tabla de cifras, la forma elegida y la **meta de tiempo**
-de 1.6. **Puerta:** si (b) no da identificadores fiables, tarea nueva antes de seguir.
+de 1.6. **Puertas:** si (b) no da identificadores fiables, o si contar cada archivo una vez pasa de
+**200 MB** de memoria máxima en C:, tarea nueva antes de seguir.
 
 ### 1.2 Dominio: el árbol y su cobertura
 1. `domain/disk/{mod,tree,coverage,ports}.rs`: `ScanTree`, `Coverage`, y los puertos `DiskWalker`
@@ -133,26 +144,28 @@ de 1.6. **Puerta:** si (b) no da identificadores fiables, tarea nueva antes de s
 **Hecho cuando:** tests con árboles inventados: la suma no cambia al recortar, y la cobertura da
 la diferencia correcta.
 
-### 1.3 Adaptador y consola
+### 1.3 Adaptador, consola y página mínima (primera entrega visible)
 1. `platform/disk/walker.rs` con la forma elegida en 1.1: no sigue enlaces de carpetas, cuenta una
    vez cada archivo, usa el tamaño en disco, salta lo que solo está en la nube sin descargarlo y
    anota cada carpeta ilegible.
 2. `app/disk/scan.rs`: el servicio, en su hilo, con avance y cancelación (patrón de `Offering`).
 3. `purifex disk scan [--root C:\] [--json]`.
+4. **Página mínima**, para que el autor juzgue lo que ve desde la primera tarea con código:
+   `Page::Disk` en la barra lateral y `ui/disk_page.rs` con el botón «Analizar disco», el avance
+   (archivos y GB leídos, tiempo transcurrido) y, al terminar, el usado, el libre, las 20 carpetas
+   mayores y la línea «X GB sin explicar · N carpetas sin permiso». No analiza al abrirse.
 
 **Hecho cuando:** un test real sobre una carpeta temporal con los casos de 1.1.3 da los bytes
-esperados; y en C: la salida muestra total, 20 carpetas mayores, sin explicar e ilegibles.
+esperados; en C: la consola muestra total, 20 carpetas mayores, sin explicar e ilegibles; y la
+página muestra lo mismo (captura con `ui_states disk`).
 
-### 1.4 La página «Disco» (primera entrega visible)
-1. `Page::Disk` en la barra lateral y `ui/disk_page.rs`. No analiza al abrirse: hay un botón
-   «Analizar disco».
-2. Durante el análisis: archivos y GB leídos, carpeta actual, tiempo transcurrido, «Cancelar», y
-   las carpetas mayores encontradas hasta ahora, marcadas como **parciales**. Sin porcentaje
-   inventado (el total de archivos no se conoce).
-3. Al terminar: barra de usado y libre, lista de carpetas que se puede abrir nivel a nivel, y
+### 1.4 La página «Disco» completa
+1. Durante el análisis: carpeta actual, «Cancelar», y las carpetas mayores encontradas hasta
+   ahora, marcadas como **parciales**. Sin porcentaje inventado (el total de archivos no se
+   conoce).
+2. Al terminar: barra de usado y libre, lista de carpetas que se puede abrir nivel a nivel, y
    «Abrir carpeta» en cada fila.
-4. La caja de cobertura siempre a la vista: «X GB sin explicar · N carpetas sin permiso», con la
-   lista al pulsar.
+3. La caja de cobertura siempre a la vista, con la lista de carpetas sin permiso al pulsar.
 
 **Hecho cuando:** capturas con `ui_states`, y durante un análisis real `tools/respond.ps1` no
 muestra ninguna espera de más de 100 ms. La cifra va al commit.
@@ -165,6 +178,9 @@ muestra ninguna espera de más de 100 ms. La cifra va al commit.
    `CACHEDIR.TAG` dentro; `node_modules`, `package.json` al lado. El nombre solo no basta.
 3. En la página: pestaña «Por categoría», con la suma sin contar dos veces lo anidado (un
    `node_modules` dentro de otro es uno).
+4. Una categoría «Datos de Purifex» (su carpeta de datos, que llega como parámetro), con su
+   desglose: perfil de Edge, cuarentena, fotos del disco y registros. Clase `Unknown` hasta que
+   se decida qué parte se puede limpiar; aquí solo se muestra.
 
 **Hecho cuando:** tests de cada regla, con su parecido que **no** debe coincidir.
 
@@ -195,12 +211,16 @@ ignora con aviso; el tamaño real está anotado.
    explican** cada cambio, no toda la cadena de padres.
 2. Umbral: 100 MB (constante). Una carpeta recortada en una de las fotos se compara como «menos
    de 64 MB», sin inventar la cifra.
-3. No se comparan fotos de otro volumen. Si la cobertura difiere (con y sin administrador, o más
-   carpetas ilegibles), se avisa y esas carpetas no cuentan como «aparecidas».
+3. Solo se comparan fotos del **mismo volumen y la misma raíz** (`--root`): una foto de una
+   carpeta frente a una de todo C: haría parecer «desaparecido» casi todo. Con otra raíz, la orden
+   y la pestaña lo dicen y no comparan. La foto guarda su raíz. Si la cobertura difiere (con y
+   sin administrador, o más carpetas ilegibles), se avisa y esas carpetas no cuentan como
+   «aparecidas».
 4. Mostrar también el cambio de usado del volumen y qué parte **no** explican las carpetas.
 
 **Hecho cuando:** tests: un archivo grande en lo hondo sale una vez; un archivo reescrito del
-mismo tamaño no sale; la diferencia de cobertura se avisa.
+mismo tamaño no sale; la diferencia de cobertura se avisa; dos fotos de raíces distintas no se
+comparan.
 
 ### 2.3 Ver los cambios
 1. `purifex disk changes [--from ID] [--to ID] [--json]` (por defecto, las dos últimas).
@@ -240,7 +260,11 @@ nada de las clases `Yours`, `Windows` o `Unknown` (test).
    verificar) qué borra con un `target` compartido o configurado en otro sitio: si puede salir de
    la carpeta mostrada, no se usa para ese caso.
 2. Sin `cargo`, o si falla: se informa; no se borra la carpeta por otro camino sin preguntar.
-3. Si hay una compilación en marcha en esa carpeta, se salta y se dice.
+3. Si hay una compilación en marcha en esa carpeta, se salta y se dice. **Investigar antes** cómo
+   saberlo sin adivinar (candidato, sin verificar: el bloqueo que `cargo` toma sobre
+   `target\<perfil>\.cargo-lock` mientras compila; comprobar si se puede abrir en exclusiva). Si no
+   hay forma fiable, la confirmación pide cerrar las compilaciones abiertas y `cargo` informa del
+   fallo si choca.
 4. En la página: pestaña «Se puede limpiar», marcar, confirmar, avance por elemento y resultado.
 
 **Hecho cuando:** test real con un proyecto temporal compilado: se limpia, el código queda
@@ -322,7 +346,12 @@ se contesta con cifras de la foto.
 1.1 → 1.2 → 1.3 → 1.4 → 1.5 → 1.6 → (pausa) → 2.1 → 2.2 → 2.3 → (pausa, primera entrega) →
 3.1 → 3.2 → 3.3 → 3.4 → (pausa) → 4.1 → 5.1 → 5.2 → 5.3
 
-- El camino más corto a algo útil es **1.1 → 1.4**.
+- El camino más corto a algo útil es **1.1 → 1.3**: la consola y la página mínima ya dicen qué
+  ocupa el disco.
+- **Antes de 1.1, liberar espacio a mano** (fuera de Purifex): con 3,6 GB libres el 2026-11-28,
+  compilar y probar puede llenar el disco. Lo decide y lo hace el autor.
+- **Meta del 2026-11-28:** liberar espacio, 1.1, 1.2 y 1.3. Si sobra tiempo, 1.4. El plan
+  completo son unas 3 a 5 sesiones (estimación, no medida).
 - Los bloques 4 y 5 solo necesitan 1 y 2: se pueden adelantar si el autor lo pide
   (`disk_cleanable` espera al bloque 3).
 - La tarea urgente **M.0b** de `BETTER_THAN_REVO_PLAN.md` (desinstalar otra app por parecido de
@@ -352,3 +381,21 @@ se contesta con cifras de la foto.
   sin explicar se muestra y el tiempo cumple la meta.
 - **C (seguridad):** los bloques 1, 2, 4 y 5 no tienen camino de borrado; los tests destructivos
   usan solo carpetas temporales.
+
+## Revisión (2026-11-28, Opus)
+
+Veredicto: el plan es correcto en el fondo (lista fija, nada marcado, honestidad sobre lo no
+medido, MCP de solo lectura, sin datos personales). Se ajustó en cinco puntos:
+
+1. **1.1:** contar una vez los enlaces duros exige recordar el identificador de todos los
+   archivos, porque la lectura rápida de carpetas no da el número de enlaces. Nuevo paso 1.1.5 y
+   puerta de 200 MB de memoria.
+2. **1.3:** la página mínima pasa a la 1.3; la 1.4 la completa. Así lo visible llega con la primera
+   tarea de código, no después del núcleo.
+3. **2.2:** solo se comparan fotos del mismo volumen **y la misma raíz**.
+4. **3.2:** saber si hay una compilación en marcha necesita investigación antes del código.
+5. **Punto de partida y 1.5:** la carpeta de datos de Purifex ocupa unos 504 MB (perfil de Edge) y
+   se muestra como su propia categoría.
+
+Pendiente fuera de este plan: **M.0b** de `BETTER_THAN_REVO_PLAN.md` sigue abierta. Hasta que se
+haga, no conviene usar el desinstalador.

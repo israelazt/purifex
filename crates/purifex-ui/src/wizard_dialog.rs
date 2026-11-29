@@ -47,6 +47,8 @@ pub(crate) fn view(m: &Model) -> Option<DialogView> {
         )
     } else if m.preparing.is_some() {
         preparing_step(app)
+    } else if let Some(id) = &wizard.left_installed {
+        left_installed_step(app, id)
     } else if m.waiting {
         waiting_step(app)
     } else if m.finding.is_some() {
@@ -71,7 +73,7 @@ pub(crate) fn view(m: &Model) -> Option<DialogView> {
 
 /// The sign of what is going on, if the window waits for something.
 fn busy_of(m: &Model, wizard: &Wizard) -> Busy {
-    if wizard.done.is_some() {
+    if wizard.done.is_some() || wizard.left_installed.is_some() {
         return Busy::None;
     }
     if let Some(preparing) = &m.preparing {
@@ -112,6 +114,23 @@ fn waiting_step(app: &str) -> Step {
                 "circle-stop",
                 false,
                 Action::StopWaiting,
+            ),
+        ],
+    )
+}
+
+fn left_installed_step(app: &str, id: &str) -> Step {
+    (
+        0,
+        format!("{app} sigue instalada"),
+        "El desinstalador se cerró sin quitarla. ¿La cancelaste? Si todavía está abierto, termínalo: Purifex sigue solo cuando la app desaparezca.".to_string(),
+        vec![
+            button("Cancelar", "x", false, Action::CloseWizard),
+            button(
+                "Volver a intentar",
+                "refresh-cw",
+                true,
+                Action::RetryUninstall(id.into()),
             ),
         ],
     )
@@ -302,6 +321,26 @@ mod tests {
     }
 
     #[test]
+    fn an_uninstaller_that_left_the_app_installed_offers_to_try_again_or_to_cancel() {
+        let mut m = model(Wizard {
+            left_installed: Some("HKLM64:Zed".into()),
+            ..Wizard::new("Zed")
+        });
+        m.waiting = true;
+        let v = view(&m).unwrap();
+        assert_eq!(v.title, "Zed sigue instalada");
+        assert_eq!(v.busy, Busy::None, "nothing spins");
+        let actions: Vec<_> = v.buttons.iter().filter_map(|b| b.action.clone()).collect();
+        assert_eq!(
+            actions,
+            [
+                Action::CloseWizard,
+                Action::RetryUninstall("HKLM64:Zed".into())
+            ]
+        );
+    }
+
+    #[test]
     fn the_spinner_takes_the_place_of_the_icon_and_stays_inside_its_box() {
         let mut m = model(Wizard::new("Zed"));
         m.waiting = true;
@@ -365,6 +404,7 @@ mod tests {
         let mut m = model(Wizard {
             app: "Zed".into(),
             done: Some("Se quitaron 3.".into()),
+            left_installed: None,
         });
         m.in_use = Some(purifex_domain::view::InUse {
             app: "Zed".into(),

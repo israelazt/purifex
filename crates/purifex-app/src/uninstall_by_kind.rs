@@ -1,8 +1,10 @@
 //! Which way an app is uninstalled depends on what it is: a classic program has the command
 //! it registered, a package of the Store is removed through the package manager.
 
+use std::sync::Arc;
+
 use purifex_domain::apps::{AppKind, InstalledApp};
-use purifex_domain::ports::Uninstaller;
+use purifex_domain::ports::{Running, Uninstaller};
 
 pub struct UninstallByKind {
     desktop: Box<dyn Uninstaller>,
@@ -29,7 +31,7 @@ impl Uninstaller for UninstallByKind {
         self.way_of(app).check(app)
     }
 
-    fn launch(&self, app: &InstalledApp) -> Result<(), String> {
+    fn launch(&self, app: &InstalledApp) -> Result<Arc<dyn Running>, String> {
         self.way_of(app).launch(app)
     }
 }
@@ -46,9 +48,9 @@ mod tests {
         fn check(&self, _: &InstalledApp) -> Result<(), String> {
             Ok(())
         }
-        fn launch(&self, app: &InstalledApp) -> Result<(), String> {
+        fn launch(&self, app: &InstalledApp) -> Result<Arc<dyn Running>, String> {
             self.1.borrow_mut().push(format!("{}:{}", self.0, app.name));
-            Ok(())
+            Ok(Arc::new(crate::testing::FakeRunning::default()))
         }
     }
 

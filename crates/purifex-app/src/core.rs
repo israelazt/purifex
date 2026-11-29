@@ -3,23 +3,7 @@
 //! is missing. Reading takes a moment, so an action only marks that something is
 //! pending and says "busy": the interface draws that, and then `tick` reads.
 
-use std::time::{Duration, Instant};
-
-/// How often an app is looked for while its uninstaller, started here, is running.
-const WATCH_EVERY: Duration = if cfg!(test) {
-    Duration::from_millis(10)
-} else {
-    Duration::from_millis(500)
-};
-/// How often the whole list is read instead, for an app whose own key cannot be asked: reading
-/// it takes half a second, in which the window does not answer.
-const LIST_EVERY: Duration = if cfg!(test) {
-    Duration::from_millis(30)
-} else {
-    Duration::from_millis(1500)
-};
-/// How long an uninstaller is waited for.
-const WATCH_FOR: Duration = Duration::from_secs(30 * 60);
+use std::time::Duration;
 
 use purifex_domain::app_list::AppFilter;
 use purifex_domain::driver_offers::Offers;
@@ -38,6 +22,7 @@ mod preparing;
 mod reading;
 mod removing;
 mod startup;
+mod watching;
 
 pub struct Core {
     services: Box<dyn Services>,
@@ -48,9 +33,8 @@ pub struct Core {
     quit: bool,
     /// The window came back: the list of apps is read again without clearing it.
     refreshing_apps: bool,
-    /// The app whose uninstaller was started here, when it was last looked for in the
-    /// list, and when it was started: when it disappears the uninstall has finished.
-    watching: Option<(purifex_domain::apps::InstalledApp, Instant, Instant)>,
+    /// The uninstall started here: when its app disappears it has finished.
+    watching: Option<watching::Watch>,
     /// What had been in the quarantine for seven days was already let go this time.
     expired_checked: bool,
     /// The traces still to move to the quarantine, a slice at a time.
@@ -137,6 +121,7 @@ impl Core {
             Action::FindTraces(name) => self.find_traces(name),
             Action::RefreshApps => self.refresh_apps(),
             Action::StopWaiting => self.stop_waiting(),
+            Action::RetryUninstall(id) => self.uninstalled(&id),
             Action::RestoreBackup(file) => self.backup_restored(&file),
             Action::SetFilter(filter) => self.model.filter = filter,
             Action::SetQuery(query) => self.model.query = query,
@@ -289,6 +274,9 @@ mod tests {
     use crate::recorder::Recorder;
     use crate::scanner::Scanner;
     use crate::services::App;
+    use std::time::Instant;
+
+    use super::watching::WATCH_FOR;
     use crate::testing::{FakeArchive, FakeClock, FakeFile, FakeInventory, FakeSampler};
 
     const GAME: &str =
@@ -1905,8 +1893,8 @@ mod tests {
         c.apply(Action::Confirm);
         prepared(&mut c);
         let long_ago = Instant::now() - WATCH_FOR - Duration::from_secs(1);
-        let (app, _, _) = c.watching.take().unwrap();
-        c.watching = Some((app, long_ago, long_ago));
+        let watch = c.watching.as_mut().unwrap();
+        (watch.looked, watch.started) = (long_ago, long_ago);
         assert!(c.tick());
         assert!(!c.model().waiting && !c.needs_tick());
         assert!(c
@@ -2362,6 +2350,94 @@ mod tests {
         assert!(log.borrow().launched.is_empty() && log.borrow().remembered.is_empty());
     }
 
+    /// «Fex Sonda» with its uninstaller open.
+    fn uninstalling_sonda(
+        installed: &crate::testing::FakeApps,
+    ) -> (
+        Core,
+        std::rc::Rc<std::cell::RefCell<crate::testing::CleanLog>>,
+    ) {
+        installed.0.borrow_mut().push(fake_app("Fex Sonda"));
+        let (mut c, log) = sonda_core(installed);
+        settle(&mut c);
+        c.apply(Action::Go(Page::Apps));
+        settle(&mut c);
+        c.apply(Action::AskUninstall("HKLM64:Fex Sonda".into()));
+        c.apply(Action::Confirm);
+        prepared(&mut c);
+        (c, log)
+    }
+
+    fn end_uninstaller(log: &std::cell::RefCell<crate::testing::CleanLog>) {
+        log.borrow()
+            .uninstaller_ended
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn left_installed(c: &Core) -> bool {
+        c.model()
+            .wizard
+            .as_ref()
+            .is_some_and(|w| w.left_installed.is_some())
+    }
+
+    #[test]
+    fn an_uninstaller_that_ends_without_removing_the_app_is_said_and_can_be_tried_again() {
+        let installed = crate::testing::FakeApps::default();
+        let (mut c, log) = uninstalling_sonda(&installed);
+        c.tick();
+        assert!(!left_installed(&c), "it is still open");
+        end_uninstaller(&log);
+        std::thread::sleep(Duration::from_millis(15));
+        c.tick();
+        assert!(!left_installed(&c), "its entry gets a moment to go");
+        tick_until(&mut c, left_installed);
+        assert!(c.model().waiting && c.needs_tick(), "it keeps looking");
+        log.borrow()
+            .uninstaller_ended
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+        c.apply(Action::RetryUninstall("HKLM64:Fex Sonda".into()));
+        prepared(&mut c);
+        assert_eq!(log.borrow().launched, ["Fex Sonda", "Fex Sonda"]);
+        assert!(!left_installed(&c) && c.model().waiting);
+    }
+
+    #[test]
+    fn if_the_app_goes_away_later_its_traces_are_looked_for_all_the_same() {
+        let installed = crate::testing::FakeApps::default();
+        let (mut c, log) = uninstalling_sonda(&installed);
+        end_uninstaller(&log);
+        tick_until(&mut c, left_installed);
+        // An uninstaller that went on in a program of its own.
+        remove(&installed, "Fex Sonda");
+        tick_until(&mut c, |c| c.model().traces.is_some());
+        assert!(!left_installed(&c) && !c.model().waiting);
+    }
+
+    #[test]
+    fn an_uninstaller_that_ends_having_removed_the_app_goes_straight_to_its_traces() {
+        let installed = crate::testing::FakeApps::default();
+        let (mut c, log) = uninstalling_sonda(&installed);
+        end_uninstaller(&log);
+        remove(&installed, "Fex Sonda");
+        tick_until(&mut c, |c| c.model().traces.is_some());
+        assert!(!left_installed(&c));
+    }
+
+    #[test]
+    fn cancelling_when_the_app_was_left_installed_stops_the_waiting() {
+        let installed = crate::testing::FakeApps::default();
+        let (mut c, log) = uninstalling_sonda(&installed);
+        end_uninstaller(&log);
+        tick_until(&mut c, left_installed);
+        c.apply(Action::CloseWizard);
+        assert!(c.model().wizard.is_none() && c.watching.is_none() && !c.model().waiting);
+        assert!(
+            c.model().uninstalled.is_none(),
+            "it has no traces to look for"
+        );
+    }
+
     #[test]
     fn the_traces_of_another_app_are_never_shown_in_the_place_of_the_asked_one() {
         let installed = crate::testing::FakeApps::default();
@@ -2487,8 +2563,8 @@ mod tests {
         c.apply(Action::AskUninstallMarked);
         c.apply(Action::Confirm);
         let long_ago = Instant::now() - WATCH_FOR - Duration::from_secs(1);
-        let (app, _, _) = c.watching.take().unwrap();
-        c.watching = Some((app, long_ago, long_ago));
+        let watch = c.watching.as_mut().unwrap();
+        (watch.looked, watch.started) = (long_ago, long_ago);
         assert!(c.tick());
         assert_eq!(
             log.borrow().launched,

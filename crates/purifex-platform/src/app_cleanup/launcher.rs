@@ -6,10 +6,13 @@ use std::io::ErrorKind;
 use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 
 use purifex_domain::apps::InstalledApp;
-use purifex_domain::ports::Uninstaller;
+use purifex_domain::ports::{Running, Uninstaller};
 use purifex_domain::seeds::command_path;
+
+use super::process_tree::ProcessTree;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -70,13 +73,13 @@ impl Uninstaller for RegisteredUninstaller {
         }
     }
 
-    fn launch(&self, app: &InstalledApp) -> Result<(), String> {
+    fn launch(&self, app: &InstalledApp) -> Result<Arc<dyn Running>, String> {
         let command = safe_command(app)?;
         Command::new("cmd")
             .raw_arg(format!("/C \"{command}\""))
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
-            .map(|_| ())
+            .map(|child| Arc::new(ProcessTree::of(child)) as Arc<dyn Running>)
             .map_err(|e| format!("no se pudo iniciar el desinstalador: {e}"))
     }
 }

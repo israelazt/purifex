@@ -41,6 +41,8 @@ windows = { workspace = true, features = [
     "Win32_Storage_FileSystem",
     "Win32_Security",
     "Win32_System_Threading",
+    # The job that tells when an uninstaller and what it started are over.
+    "Win32_System_JobObjects",
     # The console of its own that the window closes.
     "Win32_System_Console",
     "Win32_System_Diagnostics_ToolHelp",

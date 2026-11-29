@@ -1,7 +1,9 @@
 //! Fakes of the ports, for the tests of this crate.
 
 mod disk;
+mod uninstaller;
 pub use disk::{FakeDisk, FakeSnapshots, FakeVolumes};
+pub use uninstaller::FakeRunning;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -334,6 +336,8 @@ pub struct CleanLog {
     pub remove_delay_ms: u64,
     /// The apps whose uninstaller is not where they say.
     pub no_uninstaller: Vec<String>,
+    /// Whether the uninstallers that were started have ended.
+    pub uninstaller_ended: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 pub struct FakeCleaning(pub Rc<RefCell<CleanLog>>);
@@ -346,23 +350,6 @@ impl purifex_domain::ports::TraceFinder for FakeFinder {
         _: &purifex_domain::apps::InstalledApp,
     ) -> Result<Vec<purifex_domain::app_traces::Candidate>, String> {
         Ok(self.0.clone())
-    }
-}
-
-impl purifex_domain::ports::Uninstaller for FakeCleaning {
-    fn check(&self, app: &purifex_domain::apps::InstalledApp) -> Result<(), String> {
-        if self.0.borrow().no_uninstaller.contains(&app.name) {
-            return Err(format!(
-                "El desinstalador de {} no está en su sitio.",
-                app.name
-            ));
-        }
-        Ok(())
-    }
-
-    fn launch(&self, app: &purifex_domain::apps::InstalledApp) -> Result<(), String> {
-        self.0.borrow_mut().launched.push(app.name.clone());
-        Ok(())
     }
 }
 

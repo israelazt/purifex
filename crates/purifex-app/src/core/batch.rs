@@ -2,11 +2,11 @@
 //! the summary. Each uninstaller is started and waited for like a single one (same copy of its
 //! registration); the restore point is asked for once, before the first.
 
-use std::time::Instant;
-
 use purifex_domain::batch::{Batch, BatchEntry, BatchResult};
+use purifex_domain::safeguard::Started;
 use purifex_domain::view::Confirm;
 
+use super::watching::Watch;
 use super::Core;
 
 impl Core {
@@ -84,7 +84,7 @@ impl Core {
             let id = batch.queue.remove(0);
             match self.services.uninstall_app(&id) {
                 Ok(started) => {
-                    let app = started.app;
+                    let Started { app, running, .. } = started;
                     if let Some(batch) = self.model.batch.as_mut() {
                         batch.current = Some(app.name.clone());
                     }
@@ -93,7 +93,7 @@ impl Core {
                         app.name
                     ));
                     self.model.waiting = true;
-                    self.watching = Some((app, Instant::now(), Instant::now()));
+                    self.watching = Some(Watch::new(app, running));
                     self.pending = true;
                     return;
                 }

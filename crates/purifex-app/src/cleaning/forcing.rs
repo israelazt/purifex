@@ -48,6 +48,7 @@ impl Cleaning {
         }
         Ok(Started {
             app,
+            running: None,
             restore_point,
             registry_copy,
         })

@@ -129,12 +129,22 @@ pub trait SeedProbe: Send + Sync {
     fn observe(&self, app: &crate::apps::InstalledApp) -> crate::seeds::Seeds;
 }
 
+/// An uninstaller that was started.
+pub trait Running: std::fmt::Debug {
+    /// Whether it has ended, with every program it started. It only looks. Ending does not
+    /// say that the app is gone: the person may have cancelled it.
+    fn finished(&self) -> bool;
+}
+
 /// Starts the uninstaller that the app registered (and does not wait for it).
 pub trait Uninstaller {
     /// Whether the uninstaller the app registered can be started: its program is there. It
     /// only looks; the error says why not, in words for the person.
     fn check(&self, app: &crate::apps::InstalledApp) -> Result<(), String>;
-    fn launch(&self, app: &crate::apps::InstalledApp) -> Result<(), String>;
+    fn launch(
+        &self,
+        app: &crate::apps::InstalledApp,
+    ) -> Result<std::sync::Arc<dyn Running>, String>;
 }
 
 /// Takes traces out of their place into a quarantine that can give them back, and

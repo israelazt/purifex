@@ -106,11 +106,13 @@ impl Cleaning {
         let Prepared { app, restore_point } = prepared;
         self.store()?.remember(&app)?;
         let registry_copy = self.registry_copy_of(&app);
-        if let Some(launcher) = &self.launcher {
-            launcher.launch(&app)?;
-        }
+        let running = match &self.launcher {
+            Some(launcher) => Some(launcher.launch(&app)?),
+            None => None,
+        };
         Ok(Started {
             app,
+            running,
             restore_point,
             registry_copy,
         })

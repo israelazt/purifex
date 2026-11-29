@@ -2,10 +2,13 @@
 //! happened is told to the person, because without it the uninstall still goes on but the
 //! system cannot be taken back as a whole.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 
 use crate::apps::InstalledApp;
 use crate::date::Date;
+use crate::ports::Running;
 
 /// What came of asking Windows for a restore point.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,6 +63,8 @@ impl BackupEntry {
 #[derive(Debug, Clone)]
 pub struct Started {
     pub app: InstalledApp,
+    /// The uninstaller that is open. `None` when none was started (a forced uninstall).
+    pub running: Option<Arc<dyn Running>>,
     pub restore_point: RestorePointOutcome,
     /// Where the copy of the app's registration was saved, if it had one.
     pub registry_copy: Option<String>,

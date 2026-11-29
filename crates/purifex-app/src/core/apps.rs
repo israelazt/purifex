@@ -1,13 +1,10 @@
 //! What the core does about apps: starting an uninstaller, waiting for it to finish,
 //! seeing which app disappeared, and removing its traces.
 
-use std::time::Instant;
-
-use purifex_domain::batch::BatchResult;
 use purifex_domain::scan_mode::ScanMode;
 use purifex_domain::view::{Model, Wizard};
 
-use super::{Core, LIST_EVERY, WATCH_EVERY, WATCH_FOR};
+use super::Core;
 
 impl Core {
     /// Starts looking for the traces of an app without blocking the window: the search runs on
@@ -112,6 +109,7 @@ impl Core {
             done: Some(format!(
                 "{start} Si algo hacía falta, «Devolver todo» lo pone otra vez en su sitio."
             )),
+            left_installed: None,
         });
     }
 
@@ -302,72 +300,5 @@ impl Core {
             }
             Err(error) => self.model.error = Some(error),
         }
-    }
-
-    /// The person does not want to wait any more: nothing else changes.
-    pub(super) fn stop_waiting(&mut self) {
-        if self.batch_running() {
-            return self.batch_cancelled();
-        }
-        self.watching = None;
-        self.model.waiting = false;
-        self.expect_reading();
-        self.model.message =
-            Some("Dejé de esperar al desinstalador. Cuando termine, pulsa «Buscar restos».".into());
-    }
-
-    /// While an uninstaller started here runs: reads the list now and then, and when the
-    /// app is gone, remembers it and asks for its traces. Returns whether the model changed.
-    pub(super) fn check_watch(&mut self) -> bool {
-        let Some((app, last, started)) = &mut self.watching else {
-            return false;
-        };
-        if started.elapsed() > WATCH_FOR {
-            let name = app.name.clone();
-            if self.batch_running() {
-                self.batch_step(BatchResult::StillInstalled);
-                return true;
-            }
-            self.watching = None;
-            self.model.waiting = false;
-            self.model.message = Some(format!(
-                "{name} sigue instalada después de esperar a su desinstalador. Si ya la desinstalaste, pulsa «Buscar restos»."
-            ));
-            return true;
-        }
-        if last.elapsed() < WATCH_EVERY {
-            return false;
-        }
-        *last = Instant::now();
-        let app = app.clone();
-        match self.services.app_still_registered(&app.id) {
-            Ok(true) => return false,
-            Ok(false) => {}
-            // Only its list can tell, and it is slow: the next look waits longer.
-            Err(_) => *last = Instant::now() + (LIST_EVERY - WATCH_EVERY),
-        }
-        // The whole list is read once, when the app is gone (or when only it can tell).
-        let Ok(now) = self.services.apps() else {
-            return false;
-        };
-        if now.iter().any(|a| a.id == app.id) {
-            return false;
-        }
-        self.model.apps = Some(now);
-        let _ = self.services.note_uninstalled(&app);
-        if self.batch_running() {
-            self.batch_step(BatchResult::Uninstalled);
-            return true;
-        }
-        self.watching = None;
-        self.model.waiting = false;
-        self.model.uninstalled = Some(app.name.clone());
-        self.model.traces = None;
-        self.model.message = Some(format!(
-            "{} ya se desinstaló. Estos son los restos que dejó.",
-            app.name
-        ));
-        self.begin_finding(app.name);
-        true
     }
 }

@@ -112,7 +112,15 @@ impl Core {
     pub(super) fn close_traces(&mut self) {
         self.model.traces_open = false;
         self.model.confirm = None;
-        self.model.wizard = None;
+        let wizard = self.model.wizard.take();
+        if let Some(Wizard {
+            app,
+            left_installed: Some(_),
+            ..
+        }) = wizard
+        {
+            self.uninstall_given_up(&app);
+        }
     }
 
     pub(super) fn find_traces(&mut self, name: String) {

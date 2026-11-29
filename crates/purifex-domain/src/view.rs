@@ -15,6 +15,7 @@ use crate::fix::{FixReport, HistoryEntry, Proposal};
 use crate::overview::Overview;
 use crate::quarantine::QuarantineInfo;
 use crate::session_list::SessionRow;
+pub use crate::wizard::{Preparing, Wizard};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Page {
@@ -65,33 +66,6 @@ pub enum Confirm {
     RemoveStartup(String),
     /// Move the checked kinds of junk to the quarantine.
     CleanJunk,
-}
-
-/// The steps of getting rid of an app, shown in one window: uninstall, look for what it left,
-/// remove it, done. Which step it is on is read from the rest of the model (an uninstaller being
-/// waited for, a search going, a list of traces, a result), so it can never disagree with it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Wizard {
-    pub app: String,
-    /// What the removal did, once it was done: the last step.
-    pub done: Option<String>,
-}
-
-impl Wizard {
-    pub fn new(app: impl Into<String>) -> Self {
-        Self {
-            app: app.into(),
-            done: None,
-        }
-    }
-}
-
-/// An uninstall being prepared, before its uninstaller opens.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Preparing {
-    pub app: String,
-    /// The parts already done.
-    pub done: Vec<crate::prep_step::PrepStep>,
 }
 
 /// A removal of leftovers that is under way, as far as the window knows.
@@ -276,6 +250,8 @@ pub enum Action {
     CloseTraces,
     /// Closes the window that walks through removing an app (a wait or a search going on goes on).
     CloseWizard,
+    /// Starts again the uninstaller that ended without removing the app (by id).
+    RetryUninstall(String),
     /// Asks to empty the quarantine: the user is asked to confirm, it cannot be undone.
     AskEmptyQuarantine,
     /// Puts back the traces of this app that are in the quarantine (it never overwrites,

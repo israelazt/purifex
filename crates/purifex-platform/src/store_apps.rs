@@ -1,8 +1,10 @@
 //! The apps of the Microsoft Store (packages) installed for the current user. Read only:
 //! the package manager lists them without administrator rights.
 
+use std::sync::Arc;
+
 use purifex_domain::apps::{AppKind, InstalledApp};
-use purifex_domain::ports::{AppInventory, Uninstaller};
+use purifex_domain::ports::{AppInventory, Running, Uninstaller};
 use windows::core::HSTRING;
 use windows::ApplicationModel::{Package, PackageSignatureKind};
 use windows::Management::Deployment::{PackageManager, RemovalOptions};
@@ -52,7 +54,7 @@ impl Uninstaller for StoreUninstaller {
         is_package(app)
     }
 
-    fn launch(&self, app: &InstalledApp) -> Result<(), String> {
+    fn launch(&self, app: &InstalledApp) -> Result<Arc<dyn Running>, String> {
         is_package(app)?;
         let full_name = app.id.clone();
         std::thread::Builder::new()
@@ -62,8 +64,18 @@ impl Uninstaller for StoreUninstaller {
                     purifex_domain::log_error!("{full_name}: {error}");
                 }
             })
-            .map(|_| ())
+            .map(|work| Arc::new(Removal(work)) as Arc<dyn Running>)
             .map_err(|e| format!("no se pudo iniciar la desinstalación: {e}"))
+    }
+}
+
+/// The removal of a package, on its own thread.
+#[derive(Debug)]
+struct Removal(std::thread::JoinHandle<()>);
+
+impl Running for Removal {
+    fn finished(&self) -> bool {
+        self.0.is_finished()
     }
 }
 

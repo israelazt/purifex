@@ -271,6 +271,13 @@ mod states {
                     done: vec![purifex_domain::prep_step::PrepStep::Registry],
                 });
             }
+            "left" => {
+                (model.traces, model.traces_open) = (None, false);
+                model.wizard = Some(purifex_domain::view::Wizard {
+                    left_installed: Some("HKLM:Inkscape".into()),
+                    ..purifex_domain::view::Wizard::new("Inkscape")
+                });
+            }
             "waiting" => {
                 (model.traces, model.traces_open, model.waiting) = (None, false, true);
             }
@@ -287,6 +294,7 @@ mod states {
                 model.wizard = Some(Wizard {
                     app: "Inkscape".into(),
                     done: Some("Se quitaron 14 restos de Inkscape a la cuarentena (2 no se pudieron quitar). Si algo hacía falta, «Devolver todo» lo pone otra vez en su sitio.".into()),
+                    left_installed: None,
                 });
             }
             _ => {}

@@ -1,11 +1,10 @@
 //! Starting an uninstall without freezing the window: the wizard opens at once on «Preparing»,
 //! the safety nets are made on another thread and the uninstaller is started when they are ready.
 
-use std::time::Instant;
-
 use purifex_domain::safeguard::Started;
 use purifex_domain::view::{Confirm, Preparing, Wizard};
 
+use super::watching::Watch;
 use super::Core;
 use crate::services::UninstallPolled;
 
@@ -35,6 +34,8 @@ impl Core {
             Ok(()) => {
                 (self.model.message, self.model.traces) = (None, None);
                 self.model.traces_open = false;
+                // A retry takes the place of the uninstall that was being waited for.
+                (self.watching, self.model.waiting) = (None, false);
                 self.model.wizard = Some(Wizard::new(app.name.clone()));
                 self.model.preparing = Some(Preparing {
                     app: app.name,
@@ -93,7 +94,7 @@ impl Core {
         self.model.waiting = true;
         // From now on the app is looked for now and then: when it is gone the uninstaller has
         // finished and its traces are looked for.
-        self.watching = Some((app, Instant::now(), Instant::now()));
+        self.watching = Some(Watch::new(app, started.running.clone()));
         self.pending = true;
     }
 }

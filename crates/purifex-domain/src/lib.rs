@@ -52,4 +52,5 @@ pub mod trace_text;
 pub mod ui_event;
 pub mod version;
 pub mod view;
+pub mod wizard;
 pub mod yaml_key;

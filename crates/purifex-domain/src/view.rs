@@ -39,10 +39,6 @@ pub enum Confirm {
     Undo(u64),
     /// Start the uninstaller of the app with this id.
     Uninstall(String),
-    /// Remove the checked traces of the app with this name (to the quarantine).
-    Clean(String),
-    /// Remove every trace of the app with this name, with no selecting.
-    CleanAll(String),
     /// Delete for good what the quarantine holds.
     EmptyQuarantine,
     /// Start the program again as an administrator, to look again for the traces of the
@@ -238,10 +234,9 @@ pub enum Action {
     StopWaiting,
     /// Register an app again from the copy kept in this file.
     RestoreBackup(String),
-    /// Asks to remove the checked traces: the user is asked to confirm.
-    AskClean(String),
-    /// Asks to remove every trace without selecting: same, it must be confirmed.
-    AskCleanAll(String),
+    /// Moves to the quarantine the traces of an app that are checked. The list is the
+    /// question: each one shows its evidence, and everything can be put back.
+    CleanChecked(String),
     /// Checks or unchecks one place of the list of traces.
     ToggleTrace(String),
     /// Checks all of them (`true`) or none.
@@ -346,6 +341,12 @@ pub enum Action {
 
 impl Model {
     /// The apps the page lists, by name; the search filters by name and publisher.
+    /// Whether this run can remove the trace: without being an administrator, what needs one
+    /// stays.
+    pub fn can_remove(&self, trace: &crate::app_traces::Trace) -> bool {
+        self.elevated != Some(false) || !trace.needs_admin()
+    }
+
     pub fn visible_apps(&self) -> Vec<&InstalledApp> {
         let query = self.query.trim().to_lowercase();
         let mut apps: Vec<&InstalledApp> = self

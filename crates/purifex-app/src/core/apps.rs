@@ -62,11 +62,10 @@ impl Core {
         }
     }
 
-    /// Removes the traces of an app to the quarantine: all of them, or only the ones
-    /// the user left checked. What the window showed is what goes, with no second search; the
-    /// app must still be gone.
-    pub(super) fn cleaned(&mut self, name: &str, everything: bool) {
-        let checked = self.checked_traces(everything).unwrap_or_default();
+    /// Moves to the quarantine the traces of an app that are checked and can be removed.
+    /// What the window showed is what goes, with no second search; the app must still be gone.
+    pub(super) fn cleaned(&mut self, name: &str) {
+        let checked = self.checked_traces();
         if checked.is_empty() {
             self.model.message = Some("No hay ningún resto marcado.".into());
             return;
@@ -74,27 +73,17 @@ impl Core {
         self.begin_removal(name, &checked);
     }
 
-    /// The traces to remove, by key: all of them (but the guesses that were not checked and what
-    /// already failed), or only the checked ones. `None` when there is no list.
-    fn checked_traces(&self, everything: bool) -> Option<Vec<String>> {
-        let report = self.model.traces.as_ref()?;
-        let (stuck, off) = (&self.model.stuck, &self.model.unchecked);
-        Some(
-            report
-                .listed()
-                .into_iter()
-                .filter(|t| {
-                    let key = t.key();
-                    if !everything {
-                        return !off.contains(&key);
-                    }
-                    // «Everything» is everything that is not a guess; a guess goes only if checked.
-                    let failed_before = stuck.iter().any(|(k, _)| *k == key);
-                    !failed_before && (!t.evidence.is_guess() || !off.contains(&key))
-                })
-                .map(|t| t.key())
-                .collect(),
-        )
+    /// The traces to remove, by key.
+    fn checked_traces(&self) -> Vec<String> {
+        let Some(report) = &self.model.traces else {
+            return Vec::new();
+        };
+        report
+            .listed()
+            .into_iter()
+            .filter(|t| self.model.can_remove(t) && !self.model.unchecked.contains(&t.key()))
+            .map(|t| t.key())
+            .collect()
     }
 
     /// Says what a removal did: in the page's message and as the last step of the window.

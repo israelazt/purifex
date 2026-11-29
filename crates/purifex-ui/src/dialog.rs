@@ -5,7 +5,7 @@
 //! `Action` like any other.
 
 use purifex_domain::apps::size_text;
-use purifex_domain::draw::{Color, Rect};
+use purifex_domain::draw::{Color, Rect, TextStyle};
 use purifex_domain::view::{Action, Confirm, Model};
 
 use crate::canvas::Canvas;
@@ -28,10 +28,10 @@ const LIST_MAX_H: f32 = 9.0 * ROW_H + 2.0 * HEADING_H;
 
 /// The room the note under the buttons takes.
 const NOTE_H: f32 = 22.0;
+/// The height of a line of the paragraph under the rows.
+const FOOTER_LINE: f32 = 17.0;
 /// The most lines the paragraph of a dialog takes.
 const BODY_LINES: usize = 6;
-
-const CLEAN_BODY: &str = "Los restos se mueven a una cuarentena (las claves del registro se guardan antes) y quedan en el historial, donde puedes devolverlos. Incluye datos tuyos de la app, como ajustes y partidas guardadas.";
 
 pub(crate) fn confirm_view(title: String, body: &str, yes: &str, icon: &'static str) -> DialogView {
     DialogView {
@@ -70,18 +70,6 @@ pub fn view(m: &Model) -> Option<DialogView> {
 fn page_view(m: &Model) -> Option<DialogView> {
     let traces = m.traces.as_ref().filter(|_| m.traces_open);
     match (&m.confirm, traces) {
-        (Some(Confirm::Clean(name)), _) => Some(confirm_view(
-            format!("¿Quitar los restos marcados de {name}?"),
-            CLEAN_BODY,
-            "Quitar restos",
-            "trash-2",
-        )),
-        (Some(Confirm::CleanAll(name)), _) => Some(confirm_view(
-            format!("¿Eliminar todo rastro de {name}?"),
-            CLEAN_BODY,
-            "Eliminar todo",
-            "trash-2",
-        )),
         (Some(Confirm::EmptyQuarantine), _) => Some(confirm_view(
             "¿Vaciar la cuarentena?".to_string(),
             &empty_quarantine_body(m),
@@ -172,7 +160,9 @@ fn row(c: &mut Canvas, r: &Row, bar: Rect) {
             None,
         );
     }
-    c.hit(bar, r.toggle.clone());
+    if !r.locked {
+        c.hit(bar, r.toggle.clone());
+    }
 }
 
 /// How the rows sit in their window: all of them are `content` tall, and `view` of that shows.
@@ -217,7 +207,9 @@ fn height_of(c: &Canvas, v: &DialogView) -> f32 {
     let steps = v.steps.map_or(0.0, |_| crate::wizard_dialog::STEPS_H);
     let busy = crate::wizard_busy::height(&v.busy);
     let note = if v.note.is_empty() { 0.0 } else { NOTE_H };
-    steps + 24.0 + 40.0 + 14.0 + body + busy + list + 24.0 + 44.0 + note + 24.0
+    let footer = footer_lines(c, v).len() as f32 * FOOTER_LINE;
+    let footer = if footer > 0.0 { footer + 12.0 } else { 0.0 };
+    steps + 24.0 + 40.0 + 14.0 + body + busy + list + footer + 24.0 + 44.0 + note + 24.0
 }
 
 /// Draws the dialog at `t` (0 gone, 1 settled) over a window of `width` x `height`, with its
@@ -256,6 +248,7 @@ pub fn draw(
     if !v.rows.is_empty() {
         list(c, v, rect, y, scroll);
     }
+    footer(c, v, rect, y);
     buttons(c, v, rect);
     c.rest();
     list_metrics(v)
@@ -286,6 +279,23 @@ fn heading_and_body(c: &mut Canvas, v: &DialogView, rect: Rect) -> f32 {
         theme::mono(12.5, theme::TEXT_2),
         Some(BODY_LINES),
     )
+}
+
+fn footer_style() -> TextStyle {
+    theme::mono(11.5, theme::TEXT_3)
+}
+
+fn footer_lines(c: &Canvas, v: &DialogView) -> Vec<String> {
+    c.wrap(v.footer, &footer_style(), v.width - 56.0, Some(3))
+}
+
+/// The paragraph under the rows, which start at `y`.
+fn footer(c: &mut Canvas, v: &DialogView, rect: Rect, y: f32) {
+    let mut at = y + 16.0 + list_metrics(v).view + 10.0;
+    for line in footer_lines(c, v) {
+        c.text(rect.x + 28.0, at, &line, footer_style());
+        at += FOOTER_LINE;
+    }
 }
 
 /// The checkable rows from `y` down, inside a window that clips them and that `scroll` moves
@@ -587,27 +597,55 @@ mod tests {
             v.rows.iter().all(|r| r.checked),
             "everything starts checked"
         );
+        assert_eq!(labels(&v), ["Cerrar", "Quitar 3 restos (6 KB)"]);
+        assert!(v.buttons[1].primary, "the one way to remove");
         assert_eq!(
-            labels(&v),
-            ["Cerrar", "Eliminar marcados (3)", "Eliminar todo rastro"]
+            v.buttons[1].action,
+            Some(Action::CleanChecked("OBS Studio".into()))
         );
-        assert!(v.buttons[2].primary, "removing it all is the main way");
-        assert_eq!(
-            v.buttons[2].action,
-            Some(Action::AskCleanAll("OBS Studio".into()))
-        );
+        assert!(v.footer.contains("cuarentena"));
         assert_eq!(v.cancel, Action::CloseTraces);
         m.unchecked = vec![r"C:\ProgramData\obs1".into()];
         let v = view(&m).unwrap();
-        assert_eq!(labels(&v)[1], "Eliminar marcados (2)");
+        assert_eq!(labels(&v)[1], "Quitar 2 restos (4 KB)");
         assert!(!v.rows[1].checked);
         assert_eq!(v.aside.as_ref().unwrap().label, "Marcar todo");
         m.unchecked = (0..3).map(|i| format!(r"C:\ProgramData\obs{i}")).collect();
         let v = view(&m).unwrap();
+        assert_eq!(labels(&v)[1], "Marca algo para quitar");
         assert_eq!(
             v.buttons[1].action, None,
             "nothing checked: nothing to remove"
         );
+    }
+
+    #[test]
+    fn without_being_an_administrator_what_needs_one_is_off_and_does_not_count() {
+        let mut report = mixed_report(1, 0);
+        report.proposed.push(Trace {
+            location: r"C:\Program Files\obs".into(),
+            bytes: 2048,
+            ..trace("x", false)
+        });
+        let mut m = model_with(report);
+        m.elevated = Some(false);
+        let v = view(&m).unwrap();
+        let off: Vec<_> = v.rows.iter().filter(|r| r.locked).collect();
+        assert_eq!(off.len(), 1);
+        assert!(!off[0].checked && off[0].detail.contains("administrador"));
+        assert!(
+            labels(&v)[1].starts_with("Quitar 1 resto "),
+            "{:?}",
+            labels(&v)
+        );
+        let (_, actions) = render(&v, 1.0);
+        assert!(!actions.contains(&off[0].toggle), "it cannot be checked");
+        m.elevated = Some(true);
+        assert!(view(&m)
+            .unwrap()
+            .rows
+            .iter()
+            .all(|r| r.checked && !r.locked));
     }
 
     #[test]
@@ -642,10 +680,10 @@ mod tests {
     #[test]
     fn a_confirmation_replaces_the_list_and_cancel_goes_back_to_it() {
         let mut m = model_with_traces(2);
-        m.confirm = Some(Confirm::CleanAll("OBS Studio".into()));
+        m.confirm = Some(Confirm::DeleteAtReboot("OBS Studio".into()));
         let v = view(&m).unwrap();
-        assert!(v.title.contains("Eliminar todo rastro de OBS Studio"));
-        assert_eq!(labels(&v), ["Cancelar", "Eliminar todo"]);
+        assert!(v.title.contains("OBS Studio dejó abierto"));
+        assert_eq!(labels(&v), ["Cancelar", "Borrar al reiniciar"]);
         assert_eq!(v.cancel, Action::CancelConfirm);
         let app = InstalledApp {
             id: "HKLM64:Discord".into(),
@@ -695,7 +733,7 @@ mod tests {
         let v = view(&model_with_traces(2)).unwrap();
         let (_, actions) = render(&v, 1.0);
         assert!(actions.contains(&Action::ToggleTrace(r"C:\ProgramData\obs0".into())));
-        assert!(actions.contains(&Action::AskClean("OBS Studio".into())));
+        assert!(actions.contains(&Action::CleanChecked("OBS Studio".into())));
         assert!(actions.contains(&Action::SelectTraces(false)));
         assert!(actions.contains(&Action::CloseTraces));
     }
@@ -760,9 +798,7 @@ mod tests {
         }]);
         let v = view(&m).unwrap();
         let (ops, actions) = render(&v, 1.0);
-        assert!(!actions
-            .iter()
-            .any(|a| matches!(a, Action::AskClean(_) | Action::AskCleanAll(_))));
+        assert!(!actions.iter().any(|a| matches!(a, Action::CleanChecked(_))));
         assert!(actions.contains(&Action::AskUninstall("HKLM64:OBS Studio".into())));
         assert!(actions.contains(&Action::CloseTraces));
         let said = ops

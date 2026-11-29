@@ -88,8 +88,7 @@ impl Core {
             Action::OpenDiskFolder(names) => self.disk_folder_opened(&names),
             Action::OpenPage(url) => self.open_page(&url),
             Action::AskUninstall(id) => self.ask_uninstall(id),
-            Action::AskClean(name) => self.ask(Confirm::Clean(name)),
-            Action::AskCleanAll(name) => self.ask(Confirm::CleanAll(name)),
+            Action::CleanChecked(name) => self.cleaned(&name),
             Action::AskFix(id) => self.ask(Confirm::Apply(id)),
             Action::AskUndo(seq) => self.ask(Confirm::Undo(seq)),
             Action::CancelConfirm => self.model.confirm = None,
@@ -145,8 +144,6 @@ impl Core {
             Confirm::DeleteLog(id) => return self.log_deleted(&id),
             Confirm::RemoveStartup(id) => return self.startup_removed(&id),
             Confirm::CleanJunk => return self.junk_cleaned(),
-            Confirm::Clean(name) => return self.cleaned(&name, false),
-            Confirm::CleanAll(name) => return self.cleaned(&name, true),
             Confirm::EmptyQuarantine => return self.quarantine_emptied(),
             Confirm::RestartAsAdmin(name) => return self.restarted_as_admin(&name),
             Confirm::DeleteAtReboot(name) => return self.deleted_at_reboot(&name),
@@ -1118,8 +1115,7 @@ mod tests {
         assert!(core.model().busy);
         settle(&mut core);
         assert_eq!(core.model().traces.as_ref().unwrap().proposed.len(), 1);
-        core.apply(Action::AskClean("Discord".into()));
-        core.apply(Action::Confirm);
+        core.apply(Action::CleanChecked("Discord".into()));
         let error = core.model().error.as_deref().unwrap();
         assert!(error.contains("sigue instalada"));
         assert!(log.borrow().removed.is_empty());
@@ -1135,8 +1131,7 @@ mod tests {
         core.apply(Action::FindTraces("Discord".into()));
         settle(&mut core);
         installed.0.borrow_mut().clear();
-        core.apply(Action::AskClean("Discord".into()));
-        core.apply(Action::Confirm);
+        core.apply(Action::CleanChecked("Discord".into()));
         settle(&mut core);
         assert_eq!(log.borrow().removed.len(), 1);
         let message = core.model().message.as_deref().unwrap();
@@ -1415,8 +1410,7 @@ mod tests {
         let total = c.model().traces.as_ref().unwrap().proposed.len();
         assert!(total >= 3, "{total} traces");
         log.borrow_mut().remove_delay_ms = 20;
-        c.apply(Action::AskCleanAll("OBS Studio".into()));
-        c.apply(Action::Confirm);
+        c.apply(Action::CleanChecked("OBS Studio".into()));
         let mut seen = vec![c.model().removing.clone().unwrap().done];
         while c.needs_tick() {
             c.tick();
@@ -1728,8 +1722,7 @@ mod tests {
             "a guess starts unchecked"
         );
         // «Everything» leaves the guess alone; checking it takes it too.
-        c.apply(Action::AskCleanAll("OBS Studio".into()));
-        c.apply(Action::Confirm);
+        c.apply(Action::CleanChecked("OBS Studio".into()));
         settle(&mut c);
         assert_eq!(log.borrow().removed, [r"C:\ProgramData\OBS Studio"]);
     }
@@ -1989,8 +1982,7 @@ mod tests {
         settle(&mut c);
         c.apply(Action::FindTraces("OBS Studio".into()));
         settle(&mut c);
-        c.apply(Action::AskCleanAll("OBS Studio".into()));
-        c.apply(Action::Confirm);
+        c.apply(Action::CleanChecked("OBS Studio".into()));
         settle(&mut c);
         assert_eq!(log.borrow().removed, [r"C:\ProgramData\OBS Studio"]);
         let in_use = c.model().in_use.clone().expect("it says what is open");
@@ -2034,8 +2026,7 @@ mod tests {
         settle(&mut c);
         c.apply(Action::FindTraces("OBS Studio".into()));
         settle(&mut c);
-        c.apply(Action::AskCleanAll("OBS Studio".into()));
-        c.apply(Action::Confirm);
+        c.apply(Action::CleanChecked("OBS Studio".into()));
         settle(&mut c);
         c.apply(Action::AskDeleteAtReboot("OBS Studio".into()));
         c.apply(Action::Confirm);
@@ -2089,8 +2080,7 @@ mod tests {
         // Uncheck one, remove the rest.
         c.apply(Action::ToggleTrace(first.clone()));
         assert_eq!(c.model().unchecked, std::slice::from_ref(&first));
-        c.apply(Action::AskClean("OBS Studio".into()));
-        c.apply(Action::Confirm);
+        c.apply(Action::CleanChecked("OBS Studio".into()));
         settle(&mut c);
         assert_eq!(
             log.borrow().removed,
@@ -2098,17 +2088,11 @@ mod tests {
             "the unchecked one stayed"
         );
         assert!(!c.model().traces_open);
-        // "Eliminar todo rastro" ignores the checkboxes.
+        // Checking everything again and removing takes what was left.
         c.apply(Action::FindTraces("OBS Studio".into()));
         settle(&mut c);
-        c.apply(Action::SelectTraces(false));
-        assert_eq!(c.model().unchecked.len(), 2);
-        c.apply(Action::AskCleanAll("OBS Studio".into()));
-        assert_eq!(
-            c.model().confirm,
-            Some(Confirm::CleanAll("OBS Studio".into()))
-        );
-        c.apply(Action::Confirm);
+        c.apply(Action::SelectTraces(true));
+        c.apply(Action::CleanChecked("OBS Studio".into()));
         settle(&mut c);
         assert_eq!(
             log.borrow().removed.len(),
@@ -2128,8 +2112,7 @@ mod tests {
         c.apply(Action::FindTraces("OBS Studio".into()));
         settle(&mut c);
         c.apply(Action::SelectTraces(false));
-        c.apply(Action::AskClean("OBS Studio".into()));
-        c.apply(Action::Confirm);
+        c.apply(Action::CleanChecked("OBS Studio".into()));
         assert!(log.borrow().removed.is_empty());
         assert_eq!(
             c.model().message.as_deref(),
@@ -2276,8 +2259,7 @@ mod tests {
         settle(&mut c);
         c.apply(Action::FindTraces("OBS Studio".into()));
         settle(&mut c);
-        c.apply(Action::AskCleanAll("OBS Studio".into()));
-        c.apply(Action::Confirm);
+        c.apply(Action::CleanChecked("OBS Studio".into()));
         settle(&mut c);
         assert_eq!(c.model().stuck.len(), 1);
         assert!(c.model().stuck[0].1.contains("en uso"));
@@ -2286,8 +2268,7 @@ mod tests {
         settle(&mut c);
         assert_eq!(c.model().unchecked, [c.model().stuck[0].0.clone()]);
         let tried = log.borrow().removed.len();
-        c.apply(Action::AskCleanAll("OBS Studio".into()));
-        c.apply(Action::Confirm);
+        c.apply(Action::CleanChecked("OBS Studio".into()));
         settle(&mut c);
         assert_eq!(
             log.borrow().removed.len(),
@@ -3070,8 +3051,7 @@ mod tests {
             }
         }
         assert!(c.model().traces_open && c.model().wizard.is_some());
-        c.apply(Action::AskCleanAll("OBS Studio".into()));
-        c.apply(Action::Confirm);
+        c.apply(Action::CleanChecked("OBS Studio".into()));
         settle(&mut c);
         let done = c
             .model()

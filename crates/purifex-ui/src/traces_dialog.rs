@@ -13,11 +13,12 @@ use crate::dialog::{Btn, DialogView, Row};
 use crate::theme::Tone;
 use crate::wizard_dialog::Steps;
 
+const QUARANTINE_NOTE: &str = "Los restos se mueven a una cuarentena (las claves del registro se guardan antes) y quedan en el historial, donde puedes devolverlos. Incluye datos tuyos de la app, como ajustes y partidas guardadas.";
+
 pub(crate) fn traces_view(m: &Model, report: &CleanReport) -> DialogView {
     let rows = trace_rows(m, report);
-    let checked = rows.iter().filter(|r| r.checked).count();
     let name = report.app.clone();
-    let all_checked = checked == rows.len();
+    let all_checked = rows.iter().all(|r| r.checked || r.locked);
     DialogView {
         width: 900.0,
         icon: "trash-2",
@@ -36,7 +37,12 @@ pub(crate) fn traces_view(m: &Model, report: &CleanReport) -> DialogView {
             action: Some(Action::SelectTraces(!all_checked)),
         }),
         corner: corner_buttons(m, report),
-        buttons: buttons(m, report, checked),
+        buttons: buttons(m, report),
+        footer: if report.still_installed {
+            ""
+        } else {
+            QUARANTINE_NOTE
+        },
         note: "",
         cancel: Action::CloseTraces,
         steps: Some(Steps(if report.still_installed { 0 } else { 2 })),
@@ -46,7 +52,7 @@ pub(crate) fn traces_view(m: &Model, report: &CleanReport) -> DialogView {
 
 /// The buttons: while the app is still installed the way forward is to uninstall it (the
 /// traces are looked for when it is gone); afterwards, to remove the traces.
-fn buttons(m: &Model, report: &CleanReport, checked: usize) -> Vec<Btn> {
+fn buttons(m: &Model, report: &CleanReport) -> Vec<Btn> {
     let name = report.app.clone();
     let close = Btn {
         label: "Cerrar".into(),
@@ -73,21 +79,34 @@ fn buttons(m: &Model, report: &CleanReport, checked: usize) -> Vec<Btn> {
         };
         return vec![close, uninstall];
     }
-    vec![
-        close,
-        Btn {
-            label: format!("Eliminar marcados ({checked})"),
-            icon: "trash-2",
-            primary: false,
-            action: (checked > 0).then(|| Action::AskClean(name.clone())),
+    vec![close, remove_button(m, report)]
+}
+
+/// The one way to remove: what is checked, with how much of it there is.
+fn remove_button(m: &Model, report: &CleanReport) -> Btn {
+    let checked: Vec<_> = report
+        .listed()
+        .into_iter()
+        .filter(|t| m.can_remove(t) && !m.unchecked.contains(&t.key()))
+        .collect();
+    let bytes: u64 = checked.iter().map(|t| t.bytes).sum();
+    let count = match checked.len() {
+        0 => None,
+        1 => Some("Quitar 1 resto".to_string()),
+        n => Some(format!("Quitar {n} restos")),
+    };
+    Btn {
+        action: count
+            .is_some()
+            .then(|| Action::CleanChecked(report.app.clone())),
+        label: match count {
+            None => "Marca algo para quitar".into(),
+            Some(count) if bytes == 0 => count,
+            Some(count) => format!("{count} ({})", size_text(Some(bytes.div_ceil(1024)))),
         },
-        Btn {
-            label: "Eliminar todo rastro".into(),
-            icon: "trash-2",
-            primary: true,
-            action: Some(Action::AskCleanAll(name)),
-        },
-    ]
+        icon: "trash-2",
+        primary: true,
+    }
 }
 
 /// What sits beside the title: the mode of the search, and the way out for the traces that
@@ -129,12 +148,12 @@ fn traces_body(m: &Model, report: &CleanReport) -> String {
             report.app
         );
     }
-    let mut body = "Esto es lo que quedó después de desinstalar. Marca lo que quieras quitar, o elimina todo de una vez sin elegir.".to_string();
+    let mut body = "Esto es lo que quedó después de desinstalar. Está marcado lo que se va a quitar: desmarca lo que quieras conservar.".to_string();
     if m.scan_mode == ScanMode::Safe {
         body.push_str(" Modo Seguro: solo se muestra lo que apunta a la carpeta de la app; lo que se reconoce por el nombre queda fuera.");
     }
     if m.scan_mode == ScanMode::Advanced {
-        body.push_str(" Modo Avanzado: incluye lo que solo se parece por el nombre, marcado «posible» y sin marcar: míralo antes de quitarlo. «Eliminar todo rastro» no lo toma si no lo marcas.");
+        body.push_str(" Modo Avanzado: incluye lo que solo se parece por el nombre, marcado «posible» y sin marcar: míralo antes de quitarlo.");
     }
     if report.incomplete {
         body.push_str(" La búsqueda se cortó por tiempo y puede faltar algo: pulsa «Buscar otra vez» para completarla.");
@@ -175,7 +194,8 @@ fn trace_rows(m: &Model, report: &CleanReport) -> Vec<Row> {
                     String::new()
                 },
                 user_data: t.user_data,
-                checked: !m.unchecked.contains(&t.key()),
+                checked: m.can_remove(t) && !m.unchecked.contains(&t.key()),
+                locked: !m.can_remove(t),
                 toggle: Action::ToggleTrace(t.key()),
             }
         })
@@ -230,7 +250,7 @@ mod tests {
                 wizard: Some(Wizard::new(asked)),
                 ..Model::default()
             };
-            buttons(&model, &report, 0)
+            buttons(&model, &report)
                 .into_iter()
                 .map(|b| b.label)
                 .collect()

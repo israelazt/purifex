@@ -219,10 +219,10 @@ mod states {
         model.traces = Some(inkscape_traces());
         model.traces_open = true;
         match extra {
-            Some("all") => model.confirm = Some(Confirm::CleanAll("Inkscape".into())),
             Some("uninstall") => {
                 model.traces_open = false;
                 model.confirm = Some(Confirm::Uninstall("HKLM64:Discord".into()));
+                model.elevated = Some(false);
             }
             Some("quarantine" | "empty") => {
                 model.traces_open = false;

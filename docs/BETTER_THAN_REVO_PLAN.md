@@ -531,6 +531,12 @@ Lo primero que se nota:
   **Sin probar en la ventana real** (el permiso de Windows lo comprueba el autor). Caso no
   cubierto: si se eleva con **otra** cuenta de administrador, las apps instaladas solo para el
   usuario no estarán en su lista, y se dirá que la app ya no está.
+- 2026-11-29 · M.8 hecha: un solo botón, «Quitar {n} restos ({tamaño})», o «Marca algo para
+  quitar» apagado. Se borran `AskClean`, `AskCleanAll`, `Confirm::Clean` y `CleanAll`. Sin
+  administrador, lo que lo necesita sale apagado, no se puede marcar, no cuenta y **no se quita**
+  (`Model::can_remove`, la misma regla en la ventana y al quitar). La nota de la cuarentena queda
+  fija bajo la lista. Los tests que usaban «todo» comprueban lo mismo marcándolo todo. Captura
+  `wizard review` revisada.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

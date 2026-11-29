@@ -14,6 +14,8 @@ pub struct Row {
     pub size: String,
     pub user_data: bool,
     pub checked: bool,
+    /// It cannot be checked: this run cannot remove it.
+    pub locked: bool,
     pub toggle: Action,
 }
 
@@ -59,6 +61,8 @@ pub struct DialogView {
     /// of what the dialog warns about, or a setting of it: they do not fit among the buttons).
     pub corner: Vec<Btn>,
     pub buttons: Vec<Btn>,
+    /// A dim paragraph under the rows, about all of them (empty: none).
+    pub footer: &'static str,
     /// A dim line under the buttons, about what they are going to do (empty: none).
     pub note: &'static str,
     /// What Escape does.
@@ -81,6 +85,7 @@ impl Default for DialogView {
             aside: None,
             corner: Vec::new(),
             buttons: Vec::new(),
+            footer: "",
             note: "",
             cancel: Action::CancelConfirm,
             steps: None,

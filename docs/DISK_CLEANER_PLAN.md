@@ -483,6 +483,9 @@ completo, 4 peticiones) y `disk_overview` ocupa 12,5 KB. La foto guardada ocupa 
 
 **Hecho cuando:** siguiendo el README desde cero se conecta el MCP.
 
+**Estado (2026-11-28):** README y `ARCHITECTURE.md` escritos. **Falta:** que el autor lo conecte
+a su cliente siguiendo el README y haga la pregunta; cierra también el «hecho cuando» de 5.2.
+
 ---
 
 ## Orden y dependencias

@@ -11,11 +11,17 @@ pub enum Command {
     Run,
     /// What the scheduled task runs: it only has to exist.
     Update,
+    /// Started as `vecina.exe`, the uninstaller of the neighbour: it only warns.
+    Neighbour,
 }
 
 /// The command in `args` (without the program name). With none, a program called `uninstall.exe`
 /// uninstalls, which is how Windows starts the uninstaller of an app.
 pub fn parse(args: &[String], started_as: &str) -> Result<Command, String> {
+    // Whatever it is asked: the neighbour must never install, remove or purge anything.
+    if started_as.eq_ignore_ascii_case("vecina.exe") {
+        return Ok(Command::Neighbour);
+    }
     let json = args.iter().any(|a| a == "--json");
     if args.iter().any(|a| a == "--update") {
         return Ok(Command::Update);
@@ -64,6 +70,13 @@ mod tests {
     fn started_as_uninstall_exe_with_no_word_it_uninstalls() {
         assert_eq!(parse(&[], "Uninstall.exe"), Ok(Command::Uninstall));
         assert!(parse(&[], "fex-sonda.exe").is_err());
+    }
+
+    #[test]
+    fn started_as_vecina_exe_it_only_warns_whatever_it_is_asked() {
+        for words in [&[][..], &["uninstall"], &["purge"], &["--update"]] {
+            assert_eq!(parse(&args(words), "Vecina.exe"), Ok(Command::Neighbour));
+        }
     }
 
     #[test]

@@ -347,3 +347,10 @@ prueba que Revo ve los restos.
 - 2026-11-24 · Primera prueba real del autor: tras desinstalar Fex Sonda, Purifex le llevó a
   desinstalar la Vecina (`BETTER_THAN_REVO_PLAN.md`, M.0b), y Windows dijo que no encontraba su
   desinstalador (el archivo vacío de T.2). El control C2 cumplió su función. Nueva tarea **T.6**.
+- 2026-11-29 · T.6 hecha (Sonnet 5.5): `vecina.exe` es una copia de Fex Sonda que, se le pida lo
+  que se le pida, solo enseña el aviso y sale con código 1 (`neighbour.rs`, la excepción de
+  `unsafe` de la guarda). **Añadido:** `install` reescribe siempre la carpeta de la Vecina (C2b):
+  los controles solo se escribían si no existían, y una Vecina ya instalada habría seguido con el
+  archivo vacío. Probado con una copia llamada `vecina.exe` en una carpeta temporal: sale el
+  cuadro y el código es 1. **Sin probar** (administrador): `install` y abrirlo desde
+  Configuración.

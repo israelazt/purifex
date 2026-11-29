@@ -274,7 +274,7 @@ pub const ITEMS: &[Row] = &[
         Item::Dir {
             root: Root::ProgramFiles,
             path: "FexSondaVecina",
-            files: &[("vecina.exe", Content::Empty)],
+            files: &[("vecina.exe", Content::Itself)],
         },
     ),
     row(

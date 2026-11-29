@@ -256,7 +256,9 @@ fn unsafe_lives_only_in_platform() {
         let relative = path.strip_prefix(workspace()).unwrap().to_path_buf();
         let shown = relative.to_string_lossy().replace('\\', "/");
         // Tests and examples are not product code (and this file names the keywords).
+        // The test app has no dependencies: its one call to Windows is declared by hand.
         if shown.starts_with("crates/purifex-platform/")
+            || shown == "apps/fex-sonda/src/neighbour.rs"
             || relative
                 .components()
                 .any(|c| c.as_os_str() == "tests" || c.as_os_str() == "examples")

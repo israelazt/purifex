@@ -35,11 +35,15 @@ fn write_all(ids: &[&str], ctx: &Context) -> Result<(), String> {
         .try_for_each(|id| items::write(item_of(id)?, ctx))
 }
 
+/// The neighbour's folder: nobody else's, so it is written every time and a copy installed
+/// before it warned (an empty `vecina.exe`) gets the one that does.
+const ALWAYS_WRITTEN: &str = "C2b";
+
 /// The controls that are not on the computer yet.
 fn write_controls(ctx: &Context) -> Result<(), String> {
     for id in CONTROLS {
         let item = item_of(id)?;
-        if !items::exists(item)? {
+        if id == ALWAYS_WRITTEN || !items::exists(item)? {
             items::write(item, ctx)?;
         }
     }

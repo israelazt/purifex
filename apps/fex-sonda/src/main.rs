@@ -6,6 +6,7 @@ mod command;
 mod install;
 mod items;
 mod manifest;
+mod neighbour;
 mod places;
 mod purge;
 mod removal;
@@ -30,6 +31,7 @@ fn run(command: Command) -> Result<(), String> {
         Command::Install => install::install(),
         Command::Run => install::usage(),
         Command::Update => Ok(()),
+        Command::Neighbour => neighbour::warn(),
         Command::Uninstall => uninstall::uninstall(),
         Command::Status { json } => status::status(json),
         Command::Purge => purge::purge(),

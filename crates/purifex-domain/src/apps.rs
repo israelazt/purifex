@@ -80,6 +80,11 @@ impl InstalledApp {
         }
     }
 
+    /// Whether its entry is of the whole computer, which only an administrator can remove.
+    pub fn entry_needs_admin(&self) -> bool {
+        self.id.starts_with("HKLM")
+    }
+
     /// The registry key where the app registered itself (under `Uninstall`), to keep a copy
     /// of it before the uninstaller runs. `None` for the apps of the Store, which are not
     /// registered there.

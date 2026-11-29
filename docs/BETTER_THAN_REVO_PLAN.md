@@ -580,6 +580,11 @@ Lo primero que se nota:
   el mismo mensaje). La Vecina no se había tocado. **Quedan sin hacer:** sin administrador,
   forzar una app de `HKLM` dirá «requiere administrador» sin ofrecer reiniciar; y el aviso rojo de
   la página titula «No se pudo leer» también cuando falla una acción.
+- 2026-11-29 · Corregidos los dos que quedaban (el autor: «adelante»). Forzar una app de todo el
+  equipo (`HKLM`) sin ser administrador pide el permiso con la regla de M.7
+  (`Resume::ForceUninstall`, `ui --force-uninstall`, que solo confirma si ya es administrador); si
+  se rechaza, dice que no se cambió nada. Las del usuario no lo piden. El aviso rojo, común a todas
+  las páginas, titula «Algo no salió bien». **Sin probar** el permiso de Windows en la ventana real.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

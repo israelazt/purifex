@@ -23,12 +23,14 @@ pub struct UiOptions {
     /// Open on the apps page going on with the uninstall of this app, by id (how the
     /// program starts again as an administrator to uninstall).
     pub uninstall: Option<String>,
+    /// The same for the forced uninstall of the app of this id.
+    pub force_uninstall: Option<String>,
 }
 
 /// The options of `ui`, after the word.
 pub fn parse<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<UiOptions, String> {
     let (mut path, mut page, mut size, mut scale) = (None, Page::Overview, (1440.0, 900.0), 1.0f32);
-    let (mut find_traces, mut uninstall) = (None, None);
+    let (mut find_traces, mut uninstall, mut force_uninstall) = (None, None, None);
     while let Some(arg) = args.next() {
         let mut value = |name: &str| {
             args.next()
@@ -41,6 +43,9 @@ pub fn parse<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<UiOptions, S
             "--scale" => scale = parse_scale(value("--scale")?)?,
             "--find-traces" => find_traces = Some(value("--find-traces")?.to_string()),
             "--uninstall" => uninstall = Some(value("--uninstall")?.to_string()),
+            "--force-uninstall" => {
+                force_uninstall = Some(value("--force-uninstall")?.to_string());
+            }
             other => return Err(format!("opción desconocida: {other}")),
         }
     }
@@ -55,6 +60,7 @@ pub fn parse<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<UiOptions, S
         screenshot,
         find_traces,
         uninstall,
+        force_uninstall,
     })
 }
 

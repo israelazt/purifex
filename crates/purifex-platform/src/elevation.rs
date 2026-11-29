@@ -70,6 +70,7 @@ fn resume_arguments(resume: &Resume) -> Result<String, String> {
         Resume::Nothing => return Ok("ui".to_string()),
         Resume::FindTraces(name) => ("--find-traces", name),
         Resume::Uninstall(id) => ("--uninstall", id),
+        Resume::ForceUninstall(id) => ("--force-uninstall", id),
     };
     let unsafe_value = value.is_empty()
         || value.chars().count() > 120
@@ -99,6 +100,15 @@ mod tests {
             resume_arguments(&Resume::Uninstall("HKLM64:Fex Sonda".into())).unwrap(),
             r#"ui --uninstall "HKLM64:Fex Sonda""#
         );
+    }
+
+    #[test]
+    fn a_forced_uninstall_goes_on_with_its_own_order() {
+        assert_eq!(
+            resume_arguments(&Resume::ForceUninstall("HKLM64:Zed".into())).unwrap(),
+            r#"ui --force-uninstall "HKLM64:Zed""#
+        );
+        assert!(resume_arguments(&Resume::ForceUninstall("a\"b".into())).is_err());
     }
 
     #[test]

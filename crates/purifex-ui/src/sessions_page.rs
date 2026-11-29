@@ -459,7 +459,7 @@ mod tests {
             error: Some("grabaciones: sin acceso".into()),
             ..Model::default()
         });
-        assert!(text.contains("No se pudo leer"));
+        assert!(text.contains("Algo no salió bien"));
     }
 
     #[test]

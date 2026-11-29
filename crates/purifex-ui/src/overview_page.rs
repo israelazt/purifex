@@ -196,7 +196,7 @@ mod tests {
             ..Model::default()
         };
         let (texts, _) = texts(&m, 1080.0);
-        assert!(texts.iter().any(|t| t == "No se pudo leer"));
+        assert!(texts.iter().any(|t| t == "Algo no salió bien"));
         assert!(
             !texts.iter().any(|t| t == "Leyendo el equipo…"),
             "a failure is not a wait"

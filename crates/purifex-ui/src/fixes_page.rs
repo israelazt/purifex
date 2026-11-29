@@ -552,6 +552,6 @@ mod tests {
             error: Some("ahora no se puede".into()),
             ..Model::default()
         });
-        assert!(text.contains("No se pudo leer") && !text.contains("Leyendo los arreglos…"));
+        assert!(text.contains("Algo no salió bien") && !text.contains("Leyendo los arreglos…"));
     }
 }

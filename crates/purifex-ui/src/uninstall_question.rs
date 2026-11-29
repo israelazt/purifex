@@ -1,6 +1,7 @@
 //! The questions before getting rid of an app: with its own uninstaller or, when that one
 //! cannot be used, by force.
 
+use purifex_domain::apps::InstalledApp;
 use purifex_domain::view::{Action, Model};
 
 use crate::dialog::confirm_view;
@@ -65,18 +66,19 @@ fn blocked_view(name: &str, why: &str, id: &str) -> DialogView {
 
 /// The question before a forced uninstall: what it does and when it is for.
 pub(crate) fn forced(m: &Model, id: &str) -> DialogView {
-    let name = m
-        .apps
-        .iter()
-        .flatten()
-        .find(|a| a.id == id)
-        .map_or(id, |a| a.name.as_str());
-    confirm_view(
+    let app = m.apps.iter().flatten().find(|a| a.id == id);
+    let name = app.map_or(id, |a| a.name.as_str());
+    let needs = m.elevated == Some(false) && app.is_some_and(InstalledApp::entry_needs_admin);
+    let mut view = confirm_view(
         format!("¿Desinstalación forzada de {name}?"),
         "No se usa su desinstalador: se quita su entrada del registro (con copia, se puede devolver) y Purifex busca lo que dejó para que lo quites. Sus archivos siguen donde están hasta que los quites tú. Úsala solo si el desinstalador de la app falla o ya no existe.",
         "Forzar",
-        "zap",
-    )
+        if needs { "shield-check" } else { "zap" },
+    );
+    if needs {
+        view.note = ONE_PERMISSION;
+    }
+    view
 }
 
 #[cfg(test)]
@@ -133,5 +135,23 @@ mod tests {
                 Action::AskForceUninstall("HKLM64:Vecina".into())
             ]
         );
+    }
+
+    #[test]
+    fn forcing_an_app_of_the_whole_computer_warns_of_the_permission_and_one_of_the_user_does_not() {
+        let app = |id: &str| InstalledApp {
+            id: id.into(),
+            name: "Zed".into(),
+            ..Default::default()
+        };
+        for (id, warns) in [("HKLM64:Zed", true), ("HKCU:Zed", false)] {
+            let m = Model {
+                apps: Some(vec![app(id)]),
+                elevated: Some(false),
+                ..Model::default()
+            };
+            let v = forced(&m, id);
+            assert_eq!(v.note == ONE_PERMISSION, warns, "{id}");
+        }
     }
 }

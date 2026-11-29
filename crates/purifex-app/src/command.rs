@@ -596,6 +596,12 @@ mod tests {
         };
         assert_eq!(options.uninstall.as_deref(), Some("HKLM64:Fex Sonda"));
         assert!(Command::parse(&["ui", "--uninstall"]).is_err());
+        let Command::Ui(options) =
+            Command::parse(&["ui", "--force-uninstall", "HKLM64:Zed"]).unwrap()
+        else {
+            panic!("the window");
+        };
+        assert_eq!(options.force_uninstall.as_deref(), Some("HKLM64:Zed"));
     }
 
     #[test]

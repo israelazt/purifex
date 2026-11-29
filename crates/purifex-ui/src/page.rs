@@ -93,7 +93,8 @@ pub fn error_box(c: &mut Canvas, area: Rect, message: &str) -> f32 {
     c.text(
         rect.x + 48.0,
         rect.y + 14.0,
-        "No se pudo leer",
+        // It says both what could not be read and what could not be done.
+        "Algo no salió bien",
         theme::mono(12.0, Tone::Red.color()).bold(),
     );
     c.paragraph(
@@ -186,7 +187,7 @@ mod tests {
         let mut c = Canvas::new(&FakeText, None);
         let h = error_box(&mut c, area(), "sin acceso al inventario");
         let (texts, _) = texts(c);
-        assert!(texts.iter().any(|t| t == "No se pudo leer"));
+        assert!(texts.iter().any(|t| t == "Algo no salió bien"));
         assert!(texts.iter().any(|t| t.contains("sin acceso")));
         assert!(h > 40.0);
     }

@@ -430,7 +430,7 @@ mod tests {
             error: Some("drivers: sin acceso".into()),
             ..Model::default()
         });
-        assert!(text.contains("No se pudo leer") && !text.contains("Leyendo dispositivos…"));
+        assert!(text.contains("Algo no salió bien") && !text.contains("Leyendo dispositivos…"));
     }
 
     #[test]

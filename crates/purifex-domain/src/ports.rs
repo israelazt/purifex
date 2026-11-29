@@ -205,6 +205,8 @@ pub enum Resume {
     FindTraces(String),
     /// Uninstalling the app of this id, which the person already confirmed.
     Uninstall(String),
+    /// The forced uninstall of the app of this id, which the person already confirmed.
+    ForceUninstall(String),
 }
 
 /// What the program may do about its own permissions. Removing some traces (the registry

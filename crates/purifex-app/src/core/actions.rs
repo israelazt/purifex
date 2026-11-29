@@ -15,6 +15,7 @@ impl Core {
             Action::AskUninstallMarked => self.ask_uninstall_marked(),
             Action::CloseBatch => self.model.batch = None,
             Action::CloseWizard => self.close_traces(),
+            Action::AskForceUninstall(id) => self.ask_force_uninstall(id),
             Action::RetryUninstall(id) => self.uninstalled(&id),
             Action::UninstallUnelevated(id) => self.uninstalled_unelevated(&id),
             Action::ToggleJunk(kind) => self.junk_toggled(kind),

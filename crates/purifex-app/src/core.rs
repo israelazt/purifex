@@ -114,7 +114,6 @@ impl Core {
             Action::OpenWebsite(url) => self.open_app_website(&url),
             Action::AskDeleteBackup(copy) => self.ask(Confirm::DeleteBackup(copy)),
             Action::RestoreAll(app, copy) => self.everything_restored(&app, &copy),
-            Action::AskForceUninstall(id) => self.ask(Confirm::ForceUninstall(id)),
             Action::AskCloseProcesses(name) => self.ask(Confirm::CloseProcesses(name)),
             Action::SetScanMode(mode) => self.scan_mode_set(mode),
             Action::FindTraces(name) => self.find_traces(name),
@@ -148,7 +147,7 @@ impl Core {
             Confirm::RestartAsAdmin(name) => return self.restarted_as_admin(&name),
             Confirm::DeleteAtReboot(name) => return self.deleted_at_reboot(&name),
             Confirm::DeleteBackup(copy) => return self.backup_deleted(&copy),
-            Confirm::ForceUninstall(id) => return self.force_uninstalled(&id),
+            Confirm::ForceUninstall(id) => return self.force_confirmed(id),
             Confirm::CloseProcesses(name) => return self.programs_closed(&name),
             Confirm::CloseHunted(pid) => return self.hunted_closed(pid),
         };
@@ -996,6 +995,47 @@ mod tests {
         core.apply(Action::UninstallUnelevated(id));
         prepared(&mut core);
         assert_eq!(log.borrow().launched, ["Discord"]);
+    }
+
+    #[test]
+    fn forcing_without_the_permission_asks_windows_for_it_and_changes_nothing() {
+        use crate::testing::FakeElevation;
+        use purifex_domain::ports::Resume;
+        let id = "HKLM64:Discord".to_string();
+        for refuses in [false, true] {
+            let elevation = FakeElevation {
+                refuses,
+                ..Default::default()
+            };
+            let restarted = elevation.restarted.clone();
+            let AppsFixture { mut core, log, .. } = apps_page_with(vec![], elevation);
+            core.apply(Action::AskForceUninstall(id.clone()));
+            core.apply(Action::Confirm);
+            assert!(log.borrow().removed.is_empty(), "nothing was touched");
+            assert_eq!(core.wants_quit(), !refuses);
+            if refuses {
+                let error = core.model().error.as_deref().unwrap();
+                assert!(error.contains("No se ha cambiado nada"), "{error}");
+            } else {
+                assert_eq!(*restarted.borrow(), [Resume::ForceUninstall(id.clone())]);
+            }
+        }
+    }
+
+    #[test]
+    fn started_again_to_force_it_goes_on_only_with_the_permission() {
+        let id = "HKLM64:Discord".to_string();
+        let AppsFixture { mut core, log, .. } = apps_page();
+        core.resume_force_uninstall(id.clone());
+        assert_eq!(
+            core.model().confirm,
+            Some(Confirm::ForceUninstall(id.clone()))
+        );
+        assert!(log.borrow().removed.is_empty());
+        let AppsFixture { mut core, log, .. } = apps_page_with(vec![], administrator());
+        core.resume_force_uninstall(id);
+        assert!(core.model().confirm.is_none());
+        assert_eq!(log.borrow().removed.len(), 1, "its entry went");
     }
 
     #[test]

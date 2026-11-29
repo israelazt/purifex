@@ -9,6 +9,7 @@ use super::watching::Watch;
 use super::Core;
 use crate::services::UninstallPolled;
 
+const CANNOT_FORCE: &str = "Sin permiso de administrador no se puede forzar: la entrada de esta app es de todo el equipo. No se ha cambiado nada.";
 const WITHOUT_PERMISSION: &str = "Sin permiso de administrador no se puede hacer la copia de seguridad ni quitar los restos del sistema.";
 
 impl Core {
@@ -54,15 +55,50 @@ impl Core {
         self.uninstalled(id);
     }
 
+    pub(super) fn ask_force_uninstall(&mut self, id: String) {
+        // The forced one takes the place of what was said of the uninstaller.
+        self.model.uninstall_blocked = None;
+        self.ask(Confirm::ForceUninstall(id));
+    }
+
+    /// A forced uninstall of an app of the whole computer needs the permission too: it is
+    /// asked for in the same way, and the program goes on by itself once it has it.
+    pub(super) fn force_confirmed(&mut self, id: String) {
+        let listed = self.model.apps.iter().flatten().find(|a| a.id == id);
+        // A protected one is refused further on, without asking Windows for anything.
+        let needs = listed.is_some_and(|a| a.entry_needs_admin() && a.protection().is_none());
+        if !needs || self.services.is_elevated() {
+            return self.force_uninstalled(&id);
+        }
+        match self.services.restart_elevated(&Resume::ForceUninstall(id)) {
+            Ok(()) => self.quit = true,
+            Err(why) => {
+                purifex_domain::log_error!("forced uninstall as administrator: {why}");
+                self.model.error = Some(CANNOT_FORCE.into());
+            }
+        }
+    }
+
     /// How the program, started again as an administrator, goes on uninstalling the app the
-    /// person already confirmed. Started without the permission it only asks: nothing is
-    /// uninstalled just because of how the program was started.
+    /// person already confirmed.
     pub fn resume_uninstall(&mut self, id: String) {
+        self.resume(Action::AskUninstall(id));
+    }
+
+    /// The same for a forced uninstall.
+    pub fn resume_force_uninstall(&mut self, id: String) {
+        self.resume(Action::AskForceUninstall(id));
+    }
+
+    /// Asks again what was asked, on the apps page once its list is read, and confirms it.
+    /// Started without the permission it only asks: nothing is uninstalled just because of
+    /// how the program was started.
+    fn resume(&mut self, question: Action) {
         self.apply(Action::Go(Page::Apps));
         while self.needs_tick() {
             self.tick();
         }
-        self.apply(Action::AskUninstall(id));
+        self.apply(question);
         if self.services.is_elevated() && self.model.uninstall_blocked.is_none() {
             self.apply(Action::Confirm);
         }

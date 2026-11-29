@@ -15,7 +15,7 @@ use crate::fix::{FixReport, HistoryEntry, Proposal};
 use crate::overview::Overview;
 use crate::quarantine::QuarantineInfo;
 use crate::session_list::SessionRow;
-pub use crate::wizard::{Preparing, Wizard};
+pub use crate::wizard::{Preparing, Removed, Wizard};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Page {

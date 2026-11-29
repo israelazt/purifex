@@ -1136,6 +1136,11 @@ mod tests {
         assert_eq!(log.borrow().removed.len(), 1);
         let message = core.model().message.as_deref().unwrap();
         assert!(message.contains("Se quitaron 1 restos"));
+        let done = core.model().wizard.as_ref().and_then(|w| w.done);
+        assert!(
+            done.is_none_or(|d| (d.removed, d.failed) == (1, 0)),
+            "{done:?}"
+        );
         assert!(core.model().traces.is_none());
     }
 
@@ -3120,10 +3125,8 @@ mod tests {
             .unwrap()
             .done
             .expect("the last step has the result");
-        assert!(
-            done.contains("Se quitaron 2 restos") && !done.contains("restore N"),
-            "{done}"
-        );
+        assert_eq!((done.removed, done.failed), (2, 0));
+        assert!(done.bytes > 0, "how much room went to the quarantine");
         c.apply(Action::CloseWizard);
         assert!(c.model().wizard.is_none());
     }

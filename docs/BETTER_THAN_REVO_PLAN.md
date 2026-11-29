@@ -556,6 +556,10 @@ Lo primero que se nota:
   la ventana (349 ms a los 9 ms); buscando, el máximo es 21 ms. CPU de esos 15 s, 20 % de un
   núcleo **con la búsqueda dentro**: no sirve para la puerta de D.6, que sigue pendiente (hay que
   pulsar). **Sin probar:** la barra avanzando en la ventana real.
+- 2026-11-29 · M.12 hecha (E.1): `Wizard.done` guarda cifras (`Removed`) y el final dice «14 restos
+  a la cuarentena (642 MB), 2 no se pudieron quitar», nunca «liberados» (U6). «Devolver todo» está
+  en ese paso. Añadido al texto de E.1 el tamaño, que es la cifra que pide M.12. Captura
+  `wizard done` revisada.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

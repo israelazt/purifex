@@ -3,10 +3,11 @@
 //! (step three) is the traces window; the other steps are made here. Which step it is on is read
 //! from the model, never kept apart.
 
+use purifex_domain::apps::size_text;
 use purifex_domain::draw::Rect;
 use purifex_domain::prep_step::PrepStep;
 use purifex_domain::search_step::SearchStep;
-use purifex_domain::view::{Action, Model, Wizard};
+use purifex_domain::view::{Action, Model, Removed, Wizard};
 
 use crate::canvas::Canvas;
 use crate::dialog::{Btn, Busy, Check, DialogView};
@@ -45,7 +46,7 @@ pub(crate) fn view(m: &Model) -> Option<DialogView> {
         (
             3,
             format!("Listo: {app}"),
-            done_body(m, done),
+            done_body(m, *done),
             done_buttons(m, wizard),
         )
     } else if m.preparing.is_some() {
@@ -213,8 +214,20 @@ fn window(step: usize, title: String, body: String, buttons: Vec<Btn>) -> Dialog
 }
 
 /// What the removal did, and what is still worth doing about it.
-fn done_body(m: &Model, done: &str) -> String {
-    let mut text = done.to_string();
+fn done_body(m: &Model, done: Removed) -> String {
+    let count = match done.removed {
+        1 => "1 resto".to_string(),
+        n => format!("{n} restos"),
+    };
+    let mut text = format!("{count} a la cuarentena");
+    if done.bytes > 0 {
+        let size = size_text(Some(done.bytes.div_ceil(1024)));
+        text.push_str(&format!(" ({size})"));
+    }
+    if done.failed > 0 {
+        text.push_str(&format!(", {} no se pudieron quitar", done.failed));
+    }
+    text.push_str(". Si algo hacía falta, «Devolver todo» lo pone otra vez en su sitio.");
     if m.in_use.is_some() {
         text.push_str(" Hay archivos que un programa tiene abiertos: puedes dejar que Windows los borre al reiniciar.");
     }
@@ -368,6 +381,27 @@ mod tests {
     }
 
     #[test]
+    fn the_end_says_in_figures_what_went_to_the_quarantine_and_what_did_not() {
+        let body = |removed, failed, bytes| {
+            done_body(
+                &Model::default(),
+                Removed {
+                    removed,
+                    failed,
+                    bytes,
+                },
+            )
+        };
+        let all = body(14, 2, 642 * 1024 * 1024);
+        assert!(
+            all.starts_with("14 restos a la cuarentena (642 MB), 2 no se pudieron quitar."),
+            "{all}"
+        );
+        assert!(body(1, 0, 0).starts_with("1 resto a la cuarentena. "));
+        assert!(!all.contains("liberad"), "nothing is freed yet");
+    }
+
+    #[test]
     fn while_removing_the_window_is_on_step_three_with_a_bar_and_no_buttons() {
         let mut m = model(Wizard::new("Zed"));
         m.removing = Some(purifex_domain::view::Removing {
@@ -467,7 +501,11 @@ mod tests {
     fn the_last_step_offers_what_is_left_to_do_and_a_question_goes_first() {
         let mut m = model(Wizard {
             app: "Zed".into(),
-            done: Some("Se quitaron 3.".into()),
+            done: Some(Removed {
+                removed: 3,
+                failed: 0,
+                bytes: 0,
+            }),
             left_installed: None,
         });
         m.in_use = Some(purifex_domain::view::InUse {

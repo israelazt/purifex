@@ -5,7 +5,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use purifex_domain::app_traces::Trace;
-use purifex_domain::view::{InUse, Removing, Wizard};
+use purifex_domain::view::{InUse, Removed, Removing, Wizard};
 
 use super::Core;
 use crate::cleaning::{RemovalStart, Removals};
@@ -111,7 +111,14 @@ impl Core {
             return self.nothing_removed(name, done, failure);
         }
         (self.model.traces_open, self.model.unchecked) = (false, Vec::new());
-        self.removal_said(name, done.removed.len(), done.failed.len());
+        self.removal_said(
+            name,
+            Removed {
+                removed: done.removed.len(),
+                failed: done.failed.len(),
+                bytes: done.removed.iter().map(|e| e.trace.bytes).sum(),
+            },
+        );
         (self.model.traces, self.model.apps) = (None, None);
         self.model.error = failure;
         self.expect_reading();

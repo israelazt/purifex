@@ -258,6 +258,15 @@ mod states {
         model
     }
 
+    /// The figures of a removal that ended.
+    fn ended() -> purifex_domain::view::Removed {
+        purifex_domain::view::Removed {
+            removed: 14,
+            failed: 2,
+            bytes: 642 * 1024 * 1024,
+        }
+    }
+
     /// A removal caught halfway.
     fn halfway() -> purifex_domain::view::Removing {
         purifex_domain::view::Removing {
@@ -312,7 +321,7 @@ mod states {
                 });
                 model.wizard = Some(Wizard {
                     app: "Inkscape".into(),
-                    done: Some("Se quitaron 14 restos de Inkscape a la cuarentena (2 no se pudieron quitar). Si algo hacía falta, «Devolver todo» lo pone otra vez en su sitio.".into()),
+                    done: Some(ended()),
                     left_installed: None,
                 });
             }

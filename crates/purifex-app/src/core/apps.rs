@@ -3,7 +3,7 @@
 
 use purifex_domain::ports::Resume;
 use purifex_domain::scan_mode::ScanMode;
-use purifex_domain::view::{Confirm, Model, Wizard};
+use purifex_domain::view::{Confirm, Model, Removed, Wizard};
 
 use super::Core;
 
@@ -106,19 +106,18 @@ impl Core {
     }
 
     /// Says what a removal did: in the page's message and as the last step of the window.
-    pub(super) fn removal_said(&mut self, name: &str, done: usize, failed: usize) {
-        let failures = match failed {
+    pub(super) fn removal_said(&mut self, name: &str, figures: Removed) {
+        let failures = match figures.failed {
             0 => String::new(),
             n => format!(" ({n} no se pudieron quitar)"),
         };
-        let start = format!("Se quitaron {done} restos de {name} a la cuarentena{failures}.");
-        self.model.message = Some(format!("{start} Para devolverlos: purifex apps restore N."));
+        self.model.message = Some(format!(
+            "Se quitaron {} restos de {name} a la cuarentena{failures}. Para devolverlos: purifex apps restore N.",
+            figures.removed
+        ));
         self.model.wizard = Some(Wizard {
-            app: name.to_string(),
-            done: Some(format!(
-                "{start} Si algo hacía falta, «Devolver todo» lo pone otra vez en su sitio."
-            )),
-            left_installed: None,
+            done: Some(figures),
+            ..Wizard::new(name)
         });
     }
 

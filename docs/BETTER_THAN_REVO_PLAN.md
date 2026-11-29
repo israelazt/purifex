@@ -1,7 +1,8 @@
 # Purifex · Desinstalar mejor que Revo (plan, 2026-11-24)
 
-> Estado: **solo plan**. Lo ejecuta Sonnet, tarea a tarea; Opus prueba y revisa. Decisiones (D)
-> esperan al autor. Este plan **manda sobre el orden** de `UNINSTALL_UX_PLAN.md`: las tareas de
+> Estado: **en marcha** (M.0b y M.1–M.6 hechas). Lo ejecuta Sonnet, tarea a tarea; Opus prueba y
+> revisa. **Todas las decisiones están tomadas** (2026-11-28, ver «Decisiones»). Lo que toca ahora
+> está en «Para el 2026-11-29», al final, y **manda sobre «Orden y dependencias»**. Este plan **manda sobre el orden** de `UNINSTALL_UX_PLAN.md`: las tareas de
 > aquel que se usan (A.5b, A.7, D.1–D.5, B.1, E.1) se ejecutan cuando este plan lo dice, con los
 > pasos escritos allí.
 
@@ -77,12 +78,16 @@ Que desinstalar con Purifex sea **más corto, más claro y más completo** que c
 
 | # | Decisión | Motivo |
 |---|---|---|
-| M1 (D) | **El recorrido de desinstalar siempre corre como administrador.** Si Purifex no lo es, el permiso se pide **al empezar** y no a mitad. Recomiendo aceptarla | Una sola petición de permiso. Así el punto de restauración, la copia del registro y los restos de HKLM funcionan, y el desinstalador hereda el permiso sin volver a preguntar |
-| M2 (D) | **Sin segunda confirmación para quitar.** El botón de la lista quita lo marcado. Recomiendo aceptarla | La lista ya enseña cada resto con su evidencia, todo va a la cuarentena y «Devolver todo» lo deshace |
-| M3 (D) | La lista tiene **un solo botón** de quitar, «Quitar N restos», que cuenta lo marcado. Desaparecen «Eliminar marcados» y «Eliminar todo rastro». Recomiendo aceptarla | Dos botones parecidos obligan a pensar. Desmarcar es la forma de elegir |
+| M1 | **Tomada (2026-11-28): sí.** **El recorrido de desinstalar siempre corre como administrador.** Si Purifex no lo es, el permiso se pide **al empezar** y no a mitad | Una sola petición de permiso. Así el punto de restauración, la copia del registro y los restos de HKLM funcionan, y el desinstalador hereda el permiso sin volver a preguntar |
+| M2 | **Tomada (2026-11-28): sí.** **Sin segunda confirmación para quitar.** El botón de la lista quita lo marcado | La lista ya enseña cada resto con su evidencia, todo va a la cuarentena y «Devolver todo» lo deshace |
+| M3 | **Tomada (2026-11-28): sí.** La lista tiene **un solo botón** de quitar, «Quitar N restos», que cuenta lo marcado. Desaparecen «Eliminar marcados» y «Eliminar todo rastro» | Dos botones parecidos obligan a pensar. Desmarcar es la forma de elegir |
 | M4 | Preparar (sondear la app y el punto de restauración) se hace en un hilo, con el patrón de `TraceSearch`. Solo pasan a `Send + Sync` los puertos `SeedProbe` y `RestorePoints` | Son los dos que tardan. Lo mismo que U1: no se hacen `Send` todos los puertos |
 | M5 | Para saber si el desinstalador terminó, se comprueba **solo la clave de la app** (`AppInventory::still_registered`), no la lista entera | Abrir una clave cuesta menos de 1 ms; leer la lista, ~500 ms |
 | M6 | Las animaciones de adorno (C, E.2, E.3 y F de `UNINSTALL_UX_PLAN.md`) quedan **para después** de este plan | Primero que funcione, responda y diga la verdad |
+| M7 | **Tomada y hecha (2026-11-28, `21e6005`):** parte del nombre nunca elige una app (M.0b) | Ver M.0b |
+| M8 | **Tomada (2026-11-28): se quedan fuera para siempre** limpiar navegadores, borrar rastros de uso (Office, Windows) y el borrado sin recuperación, aunque Revo Free los tenga. Ya lo decidió el autor en R9 | Purifex es para desinstalar y liberar disco. Estas funciones tocan datos personales y el borrado sin recuperación no se puede deshacer, lo contrario de la cuarentena |
+| M9 | **Tomada (2026-11-28):** Purifex se usa desde una copia instalada (U.1), **no** desde `target\release` | Hoy el ejecutable que usa el autor y el servidor MCP es el mismo que compila `cargo`: una compilación falla si Purifex está abierto, y la página Disco propone `target` como regenerable |
+| M10 | **Tomada (2026-11-28):** M.12b va **antes** de M.7. «Acabado» significa lo que dice «Para el 2026-11-29», no todo el plan | M.12b evita quedarse en «Desinstalando» para siempre, lo más grave que queda. B.1 y U8 (M.14) son cosméticos y van al final |
 
 ## Fuera de este plan
 
@@ -484,3 +489,79 @@ Lo primero que se nota:
   (`vecina.exe`, de 0 bytes), al que llegó por el fallo de M.0b. Purifex no comprueba el
   desinstalador antes de lanzarlo: nueva tarea **M.12b**. El archivo vacío de la Vecina venía de
   `TEST_APP_PLAN.md` (T.2), corregido allí con T.6.
+- 2026-11-28 · M.0b hecha (Sonnet 5.5, `21e6005`): parte del nombre nunca elige una app; la
+  recordada con el nombre exacto va antes que los solapes, y la ventana no enseña restos de otra
+  app. Falta que el autor la confirme con `tools/sonda.ps1 ciclo` y `comparar`, en la pausa de
+  abajo.
+- 2026-11-28 · El autor delega las decisiones (Opus 5.5): M1, M2 y M3 aceptadas; M8, M9 y M10
+  nuevas. El plan sigue en «Para el 2026-11-29».
+
+## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
+
+**Objetivo del día:** que el autor pueda **usar** Purifex a diario y desinstale sus apps con él en
+vez de con Revo. «Acabado» es la lista de abajo con su «Hecho cuando» y el CI en verde, más la
+pasada final del autor. Lo que queda fuera de «Acabado» está al final.
+
+### Lo hace Sonnet, en este orden (un commit por tarea)
+
+| # | Tarea | Por qué ahora |
+|---|---|---|
+| 1 | **U.1** Una copia instalada (abajo) | Para empezar a usarlo hoy, sin pelearse con `cargo` |
+| 2 | **M.4b** El indicador dentro de su caja | Se ve mal en cada desinstalación |
+| 3 | **T.6** de `TEST_APP_PLAN.md`: la Vecina avisa | Hace falta para la pausa del autor (C2) |
+| 4 | **M.12b** Comprobar el desinstalador antes de empezar | Sin esto, «Desinstalando» puede no acabar nunca |
+| 5 | **M.13** El desinstalador se cerró, pero la app sigue | El mismo problema, cuando el usuario cancela |
+| 6 | **M.7** El permiso, al empezar (M1) | Una sola petición de permiso |
+| 7 | **M.8** Quitar con un solo botón (M2, M3) | Un clic de la lista a «Quitando» |
+| 8 | **M.9** Decir la verdad cuando no se quita nada | Que «Listo» no mienta |
+| 9 | **M.10** «Buscando», con sus cuatro lugares | Cada espera, con su indicador |
+| 10 | **M.11** «Quitando», con su barra | Igual |
+| 11 | **M.12** «Listo», con cifras y «Devolver todo» | Igual |
+| 12 | **M.14** 900 de ancho y fondo quieto (B.1, U8) | Cosmético, por eso el último |
+
+Tras cada tarea que toca la ventana: capturas de `ui_states` revisadas y, si se puede sin pulsar,
+`tools/respond.ps1`. Si una tarea se atasca más de una hora, se anota en «Estado» y se pasa a la
+siguiente que no dependa de ella (2–5 no dependen de 6–8).
+
+### U.1 Una copia instalada para usar (M9)
+1. `tools/install.ps1`:
+   - compila `cargo build --release -p purifex`;
+   - copia `target\release\purifex.exe` a `%LOCALAPPDATA%\Programs\Purifex\purifex.exe`. Si la
+     copia falla porque Purifex está abierto (la ventana o el servidor MCP de un cliente de IA),
+     lo dice así, con el nombre del proceso, y **no** lo mata;
+   - crea o actualiza el acceso directo `Purifex` en el menú Inicio del usuario
+     (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Purifex.lnk`, con `WScript.Shell`), que abre
+     la ventana;
+   - al final escribe la ruta instalada y la orden para el MCP:
+     `claude mcp add --scope user purifex -- "<ruta>" mcp`.
+   - Sin administrador, sin registrarse en «Aplicaciones instaladas» y sin desinstalador: es una
+     copia de un solo archivo (KISS). Quitarla es borrar la carpeta y el acceso directo, y el
+     script lo dice con `-Remove`.
+2. El script se guarda en UTF-8 con BOM, como `respond.ps1` (PowerShell 5.1 y los acentos).
+3. `README.md`: la sección de uso empieza por `tools/install.ps1`, y la orden del MCP apunta a la
+   copia instalada, no a `target\release`. Lo mismo en `docs/DISK_CLEANER_PLAN.md` (5.3) si cita
+   `target\release`.
+4. Comprueba que «Reiniciar como administrador» relanza la copia instalada (usa `current_exe`, en
+   `elevation.rs`), no la de `target`.
+
+**Hecho cuando:** con Purifex cerrado, `tools/install.ps1` deja el acceso directo en Inicio y abre
+la copia nueva; con la copia abierta, avisa sin romper nada; y `cargo build --release` funciona
+con la copia instalada abierta.
+
+### Lo hace el autor (cuando le venga bien, con la copia de U.1 y como administrador)
+1. **Pausa del bloque 1 y M.0b**, tras la tarea 3: `tools/sonda.ps1 ciclo` y `comparar` en verde,
+   y desinstalar Fex Sonda desde la ventana: ¿ya no «se muere»? ¿Nunca nombra a la Vecina?
+2. **M.0**, en cualquier momento: Revo con Fex Sonda, cronometrado.
+3. **M.15 y P.1–P.3**, al acabar la tabla de arriba: el recorrido completo medido. Opus lee los
+   CSV de `respond.ps1` y rellena la tabla del Objetivo. Cada fila en la que Purifex pierda pasa a
+   ser una tarea aquí.
+4. **Pasadas como administrador** que siguen abiertas en `REVO_PARITY_PLAN.md`: punto de
+   restauración real (sale solo con M.7), borrar al reiniciar, una entrada de `HKLM` en Arranque y
+   el `Temp` real en Limpieza.
+
+### Fuera de «Acabado» (no bloquea usarlo)
+- El bloque G de `TEST_APP_PLAN.md` (reglas nuevas con lo que Revo vea en apps reales): se abre
+  con lo que salga de M.15, app a app, mientras se usa.
+- La desinstalación silenciosa, las animaciones de adorno (M6) y lo que deja fuera M8.
+- Disco 1.6 (la ventana se traba durante el análisis) sigue en `DISK_CLEANER_PLAN.md`, con su
+  orden.

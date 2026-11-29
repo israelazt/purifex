@@ -544,5 +544,5 @@ medido, MCP de solo lectura, sin datos personales). Se ajustó en cinco puntos:
 5. **Punto de partida y 1.5:** la carpeta de datos de Purifex ocupa unos 504 MB (perfil de Edge) y
    se muestra como su propia categoría.
 
-Pendiente fuera de este plan: **M.0b** de `BETTER_THAN_REVO_PLAN.md` sigue abierta. Hasta que se
-haga, no conviene usar el desinstalador.
+Fuera de este plan: **M.0b** de `BETTER_THAN_REVO_PLAN.md` está hecha (`21e6005`, 2026-11-28).
+Lo que sigue del desinstalador está en «Para el 2026-11-29» de ese plan.

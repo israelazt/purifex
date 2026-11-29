@@ -546,6 +546,9 @@ Lo primero que se nota:
   - «Ya se intentó con todos» **no existe**: con un solo botón, pulsar otra vez reintenta (quizá
     ya se cerró el programa) y vuelve a decir el motivo. Nunca «ningún resto marcado».
   - **Sin probar en la ventana real** con restos que de verdad pidan administrador.
+- 2026-11-29 · M.10 hecha (D.4) sobre la lista genérica de M.5: los cuatro lugares, cada ✓ crece
+  al llegar (con `follow`, para que los ya hechos no salgan encogidos). Captura `wizard finding`
+  revisada.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

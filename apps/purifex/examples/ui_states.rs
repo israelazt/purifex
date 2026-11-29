@@ -284,6 +284,10 @@ mod states {
             "finding" => {
                 (model.traces, model.traces_open) = (None, false);
                 model.finding = Some("Inkscape".into());
+                model.search_steps = vec![
+                    purifex_domain::search_step::SearchStep::Folders,
+                    purifex_domain::search_step::SearchStep::Files,
+                ];
             }
             "done" => {
                 (model.traces, model.traces_open) = (None, false);

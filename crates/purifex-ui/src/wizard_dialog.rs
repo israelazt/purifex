@@ -5,6 +5,7 @@
 
 use purifex_domain::draw::Rect;
 use purifex_domain::prep_step::PrepStep;
+use purifex_domain::search_step::SearchStep;
 use purifex_domain::view::{Action, Model, Wizard};
 
 use crate::canvas::Canvas;
@@ -85,10 +86,17 @@ fn busy_of(m: &Model, wizard: &Wizard) -> Busy {
         return Busy::Checklist(PrepStep::ALL.map(part).to_vec());
     }
     if m.waiting {
-        Busy::Spinner
-    } else {
-        Busy::None
+        return Busy::Spinner;
     }
+    if m.finding.is_some() {
+        let place = |step: SearchStep| Check {
+            label: step.label(),
+            icon: step.icon(),
+            done: m.search_steps.contains(&step),
+        };
+        return Busy::Checklist(SearchStep::ALL.map(place).to_vec());
+    }
+    Busy::None
 }
 
 type Step = (usize, String, String, Vec<Btn>);
@@ -337,6 +345,20 @@ mod tests {
                 Action::CloseWizard,
                 Action::RetryUninstall("HKLM64:Zed".into())
             ]
+        );
+    }
+
+    #[test]
+    fn while_searching_the_window_lists_the_four_places_with_what_is_done() {
+        let mut m = model(Wizard::new("Zed"));
+        m.finding = Some("Zed".into());
+        m.search_steps = vec![SearchStep::Folders, SearchStep::Files];
+        let Busy::Checklist(places) = view(&m).unwrap().busy else {
+            panic!("a checklist");
+        };
+        assert_eq!(
+            places.iter().map(|p| p.done).collect::<Vec<_>>(),
+            [true, true, false, false]
         );
     }
 

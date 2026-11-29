@@ -11,6 +11,9 @@ const WAITING_LINE: &str = "Esperando al desinstalador";
 const WAITING_H: f32 = 32.0;
 /// The radius of the spinner: it stays inside the icon box of the heading (40 wide).
 const SPINNER_R: f32 = 13.0;
+/// The name of the animation of each tick: no list has more parts than the search.
+const TICKS: [&str; 4] = ["tick-0", "tick-1", "tick-2", "tick-3"];
+const TICK_MS: u64 = 220;
 /// The height of one part of a checklist.
 const CHECK_H: f32 = 36.0;
 
@@ -62,8 +65,14 @@ fn checklist(c: &mut Canvas, parts: &[Check], rect: Rect, y: f32) {
         c.icon(part.icon, row.x, middle - 9.0, 18.0, color);
         c.text_in(row.x + 30.0, row, part.label, theme::mono(12.5, color));
         let at = row.right() - 12.0;
+        // The tick of a part that has just finished grows into place.
+        let grown = TICKS.get(i).map_or(1.0, |key| {
+            c.follow(key, if part.done { 1.0 } else { 0.0 }, TICK_MS)
+        });
         if part.done {
-            c.icon("circle-check", at - 9.0, middle - 9.0, 18.0, theme::ACCENT);
+            let size = 18.0 * (0.6 + 0.4 * grown);
+            let (x, y) = (at - size / 2.0, middle - size / 2.0);
+            c.icon("circle-check", x, y, size, theme::ACCENT);
         } else if going {
             loaders::spinner(c, at, middle, 8.0, theme::AMBER);
         } else {

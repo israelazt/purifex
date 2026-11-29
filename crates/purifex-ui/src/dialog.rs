@@ -26,6 +26,11 @@ const HEADING_H: f32 = 30.0;
 /// the smallest the program can be.
 const LIST_MAX_H: f32 = 9.0 * ROW_H + 2.0 * HEADING_H;
 
+/// The room the note under the buttons takes.
+const NOTE_H: f32 = 22.0;
+/// The most lines the paragraph of a dialog takes.
+const BODY_LINES: usize = 6;
+
 const CLEAN_BODY: &str = "Los restos se mueven a una cuarentena (las claves del registro se guardan antes) y quedan en el historial, donde puedes devolverlos. Incluye datos tuyos de la app, como ajustes y partidas guardadas.";
 
 pub(crate) fn confirm_view(title: String, body: &str, yes: &str, icon: &'static str) -> DialogView {
@@ -101,66 +106,17 @@ fn page_view(m: &Model) -> Option<DialogView> {
             "Borrar copia",
             "trash-2",
         )),
-        (Some(Confirm::ForceUninstall(id)), _) => Some(force_uninstall_view(m, id)),
+        (Some(Confirm::ForceUninstall(id)), _) => Some(crate::uninstall_question::forced(m, id)),
         (Some(Confirm::CloseProcesses(name)), _) => Some(confirm_view(
             format!("¿Cerrar los programas de {name}?"),
             "Se cierran a la fuerza, sin darles tiempo a guardar: lo que tengan sin guardar se pierde. Es para soltar los archivos de la app y poder quitar sus restos.",
             "Cerrar programas",
             "x",
         )),
-        (Some(Confirm::Uninstall(id)), _) => Some(uninstall_view(m, id)),
+        (Some(Confirm::Uninstall(id)), _) => Some(crate::uninstall_question::view(m, id)),
         (_, Some(report)) => Some(traces_view(m, report)),
         _ => None,
     }
-}
-
-/// The question before an app's own uninstaller starts.
-fn uninstall_view(m: &Model, id: &str) -> DialogView {
-    let name = m
-        .apps
-        .iter()
-        .flatten()
-        .find(|a| a.id == id)
-        .map_or(id, |a| a.name.as_str());
-    if let Some(why) = &m.uninstall_blocked {
-        return blocked_view(name, why, id);
-    }
-    confirm_view(
-        format!("¿Desinstalar {name}?"),
-        "Se abrirá su desinstalador oficial y lo terminas tú en su ventana. Cuando termine, Purifex busca lo que deje y te lo muestra.",
-        "Desinstalar",
-        "trash-2",
-    )
-}
-
-/// The uninstaller is gone: why, and the forced uninstall in the place of «Desinstalar».
-fn blocked_view(name: &str, why: &str, id: &str) -> DialogView {
-    let mut view = confirm_view(
-        format!("No se puede desinstalar {name}"),
-        why,
-        "Desinstalación forzada",
-        "zap",
-    );
-    if let Some(forced) = view.buttons.last_mut() {
-        forced.action = Some(Action::AskForceUninstall(id.to_string()));
-    }
-    view
-}
-
-/// The question before a forced uninstall: what it does and when it is for.
-fn force_uninstall_view(m: &Model, id: &str) -> DialogView {
-    let name = m
-        .apps
-        .iter()
-        .flatten()
-        .find(|a| a.id == id)
-        .map_or(id, |a| a.name.as_str());
-    confirm_view(
-        format!("¿Desinstalación forzada de {name}?"),
-        "No se usa su desinstalador: se quita su entrada del registro (con copia, se puede devolver) y Purifex busca lo que dejó para que lo quites. Sus archivos siguen donde están hasta que los quites tú. Úsala solo si el desinstalador de la app falla o ya no existe.",
-        "Forzar",
-        "zap",
-    )
 }
 
 /// What emptying the quarantine means: what goes, and that it cannot be put back.
@@ -249,7 +205,7 @@ fn height_of(c: &Canvas, v: &DialogView) -> f32 {
             &v.body,
             &theme::mono(12.5, theme::TEXT_2),
             v.width - 56.0,
-            Some(4),
+            Some(BODY_LINES),
         )
         .len() as f32
         * 19.0;
@@ -260,7 +216,8 @@ fn height_of(c: &Canvas, v: &DialogView) -> f32 {
     };
     let steps = v.steps.map_or(0.0, |_| crate::wizard_dialog::STEPS_H);
     let busy = crate::wizard_busy::height(&v.busy);
-    steps + 24.0 + 40.0 + 14.0 + body + busy + list + 24.0 + 44.0 + 24.0
+    let note = if v.note.is_empty() { 0.0 } else { NOTE_H };
+    steps + 24.0 + 40.0 + 14.0 + body + busy + list + 24.0 + 44.0 + note + 24.0
 }
 
 /// Draws the dialog at `t` (0 gone, 1 settled) over a window of `width` x `height`, with its
@@ -327,7 +284,7 @@ fn heading_and_body(c: &mut Canvas, v: &DialogView, rect: Rect) -> f32 {
         v.width - 56.0,
         &v.body,
         theme::mono(12.5, theme::TEXT_2),
-        Some(4),
+        Some(BODY_LINES),
     )
 }
 
@@ -375,7 +332,13 @@ fn scrollbar(c: &mut Canvas, window: Rect, metrics: ListMetrics, scroll: f32) {
 
 /// The buttons at the bottom right, and the aside one at the left.
 fn buttons(c: &mut Canvas, v: &DialogView, rect: Rect) {
-    let by = rect.bottom() - 24.0 - 44.0;
+    let mut by = rect.bottom() - 24.0 - 44.0;
+    if !v.note.is_empty() {
+        by -= NOTE_H;
+        let style = theme::mono(11.5, theme::TEXT_3);
+        let x = rect.right() - 24.0 - c.width(v.note, &style);
+        c.text(x, by + 44.0 + 10.0, v.note, style);
+    }
     let mut x = rect.right() - 24.0;
     for b in v.buttons.iter().rev() {
         let w = button_width(c, &b.label);
@@ -427,25 +390,6 @@ mod tests {
             }),
             ..Model::default()
         }
-    }
-
-    #[test]
-    fn without_its_uninstaller_the_question_offers_the_forced_uninstall_instead() {
-        let m = Model {
-            confirm: Some(Confirm::Uninstall("HKLM64:Vecina".into())),
-            uninstall_blocked: Some("No está en su sitio.".into()),
-            ..Model::default()
-        };
-        let v = view(&m).unwrap();
-        assert_eq!(v.body, "No está en su sitio.");
-        let actions: Vec<_> = v.buttons.iter().filter_map(|b| b.action.clone()).collect();
-        assert_eq!(
-            actions,
-            [
-                Action::CancelConfirm,
-                Action::AskForceUninstall("HKLM64:Vecina".into())
-            ]
-        );
     }
 
     /// A report with `files` folders and `registry` values of one key (their size in `bytes`).
@@ -714,7 +658,7 @@ mod tests {
             confirm: Some(Confirm::Uninstall("HKLM64:Discord".into())),
             ..Model::default()
         };
-        assert!(view(&m).unwrap().title.contains("¿Desinstalar Discord?"));
+        assert!(view(&m).unwrap().title.contains("Desinstalar Discord"));
     }
 
     #[test]

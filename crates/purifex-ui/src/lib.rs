@@ -43,6 +43,7 @@ mod startup_page;
 pub mod theme;
 mod traces_dialog;
 pub mod ui;
+mod uninstall_question;
 mod updates_panel;
 pub mod widgets;
 mod wizard_busy;

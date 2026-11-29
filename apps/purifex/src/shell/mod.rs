@@ -78,6 +78,9 @@ pub fn run(services: Box<dyn Services>, options: UiOptions) -> Result<(), String
     if let Some(name) = options.find_traces {
         resume_traces(&mut handler.core, name);
     }
+    if let Some(id) = options.uninstall {
+        handler.core.resume_uninstall(id);
+    }
     match options.screenshot {
         Some(shot) => save(&mut handler, &shot),
         None => purifex_platform::run_window("Purifex", 1440.0, 900.0, &mut handler),

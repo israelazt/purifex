@@ -2,6 +2,7 @@
 //! server) ask for things through it, without knowing which ports are behind.
 //! [`App`] is the real implementation, built from the services of this crate.
 
+use purifex_domain::ports::Resume;
 use std::time::Duration;
 
 use purifex_domain::analysis::Analysis;
@@ -456,7 +457,7 @@ where
         self.elevation.as_ref().is_some_and(|e| e.is_elevated())
     }
 
-    fn restart_elevated(&mut self, resume: Option<&str>) -> Result<(), String> {
+    fn restart_elevated(&mut self, resume: &Resume) -> Result<(), String> {
         let elevation = self
             .elevation
             .as_ref()

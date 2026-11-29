@@ -59,6 +59,8 @@ pub struct DialogView {
     /// of what the dialog warns about, or a setting of it: they do not fit among the buttons).
     pub corner: Vec<Btn>,
     pub buttons: Vec<Btn>,
+    /// A dim line under the buttons, about what they are going to do (empty: none).
+    pub note: &'static str,
     /// What Escape does.
     pub cancel: Action,
     /// The steps drawn at the top, when the window is one of a way with several (removing an app).
@@ -79,6 +81,7 @@ impl Default for DialogView {
             aside: None,
             corner: Vec::new(),
             buttons: Vec::new(),
+            note: "",
             cancel: Action::CancelConfirm,
             steps: None,
             busy: Busy::None,

@@ -11,6 +11,7 @@ pub mod cleaning;
 pub mod command;
 mod command_apps;
 mod command_disk;
+mod command_ui;
 pub mod core;
 pub mod disk_scan;
 pub mod fixer;

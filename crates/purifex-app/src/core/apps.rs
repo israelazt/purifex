@@ -1,6 +1,7 @@
 //! What the core does about apps: starting an uninstaller, waiting for it to finish,
 //! seeing which app disappeared, and removing its traces.
 
+use purifex_domain::ports::Resume;
 use purifex_domain::scan_mode::ScanMode;
 use purifex_domain::view::{Model, Wizard};
 
@@ -221,7 +222,10 @@ impl Core {
     /// Starts the program again as an administrator after the person confirmed (Windows
     /// asks too). If they said no, nothing changes and the window stays as it was.
     pub(super) fn restarted_as_admin(&mut self, name: &str) {
-        match self.services.restart_elevated(Some(name)) {
+        match self
+            .services
+            .restart_elevated(&Resume::FindTraces(name.to_string()))
+        {
             Ok(()) => self.quit = true,
             Err(error) => self.model.error = Some(error),
         }

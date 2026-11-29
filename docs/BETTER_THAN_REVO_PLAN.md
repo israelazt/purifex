@@ -522,6 +522,15 @@ Lo primero que se nota:
   «Cancelar» (o cerrar el asistente) deja de esperar. En un lote no cambia nada. **Sin probar en la
   ventana real.** El desinstalador de Fex Sonda no pregunta nada, así que no se puede cancelar; la
   Vecina de T.6 sí vale: avisa y se cierra sin quitarse.
+- 2026-11-29 · M.7 hecha: `Resume` en el puerto de elevación, `ui --uninstall <id>` y la pregunta
+  de cuatro líneas («Desinstalar y limpiar», escudo y «Windows te pedirá permiso una vez»). Si se
+  rechaza el permiso, la pregunta sigue y ofrece «Desinstalar sin limpiar a fondo». **Decisión
+  añadida:** `ui --uninstall` solo confirma solo si ya es administrador; sin permiso enseña la
+  pregunta, así que arrancar el programa con esa orden nunca desinstala por sí mismo. Una app
+  protegida o sin desinstalador no llega a pedir permiso. El lote y la línea de órdenes no cambian.
+  **Sin probar en la ventana real** (el permiso de Windows lo comprueba el autor). Caso no
+  cubierto: si se eleva con **otra** cuenta de administrador, las apps instaladas solo para el
+  usuario no estarán en su lista, y se dirá que la app ya no está.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

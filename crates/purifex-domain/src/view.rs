@@ -119,6 +119,8 @@ pub struct Model {
     pub confirm: Option<Confirm>,
     /// Why the app in `confirm` cannot be uninstalled: its uninstaller is not there.
     pub uninstall_blocked: Option<String>,
+    /// Windows was not given the permission: the question offers to uninstall without it.
+    pub uninstall_refused: bool,
     /// What the last change did (shown until the user goes elsewhere).
     pub notice: Option<FixReport>,
     /// The recording shown in the Sessions page.
@@ -250,6 +252,8 @@ pub enum Action {
     CloseTraces,
     /// Closes the window that walks through removing an app (a wait or a search going on goes on).
     CloseWizard,
+    /// Uninstalls without being an administrator, after Windows was refused (by id).
+    UninstallUnelevated(String),
     /// Starts again the uninstaller that ended without removing the app (by id).
     RetryUninstall(String),
     /// Asks to empty the quarantine: the user is asked to confirm, it cannot be undone.

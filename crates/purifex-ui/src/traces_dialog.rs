@@ -37,6 +37,7 @@ pub(crate) fn traces_view(m: &Model, report: &CleanReport) -> DialogView {
         }),
         corner: corner_buttons(m, report),
         buttons: buttons(m, report, checked),
+        note: "",
         cancel: Action::CloseTraces,
         steps: Some(Steps(if report.still_installed { 0 } else { 2 })),
         busy: crate::dialog::Busy::None,

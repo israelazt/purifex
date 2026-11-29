@@ -121,7 +121,6 @@ impl Core {
             Action::FindTraces(name) => self.find_traces(name),
             Action::RefreshApps => self.refresh_apps(),
             Action::StopWaiting => self.stop_waiting(),
-            Action::RetryUninstall(id) => self.uninstalled(&id),
             Action::RestoreBackup(file) => self.backup_restored(&file),
             Action::SetFilter(filter) => self.model.filter = filter,
             Action::SetQuery(query) => self.model.query = query,
@@ -141,7 +140,7 @@ impl Core {
         let result = match confirm {
             Confirm::Apply(id) => self.services.apply_fix(&id, true, false),
             Confirm::Undo(seq) => self.services.undo_fix(seq, true),
-            Confirm::Uninstall(id) => return self.uninstalled(&id),
+            Confirm::Uninstall(id) => return self.uninstall_confirmed(id),
             Confirm::UninstallMarked => return self.batch_started(),
             Confirm::DeleteLog(id) => return self.log_deleted(&id),
             Confirm::RemoveStartup(id) => return self.startup_removed(&id),
@@ -910,6 +909,14 @@ mod tests {
         log: std::rc::Rc<std::cell::RefCell<crate::testing::CleanLog>>,
     }
 
+    /// Uninstalling asks for the permission when it is missing: these tests already have it.
+    fn administrator() -> crate::testing::FakeElevation {
+        crate::testing::FakeElevation {
+            elevated: true,
+            ..Default::default()
+        }
+    }
+
     fn apps_page() -> AppsFixture {
         apps_page_holding(vec![])
     }
@@ -933,7 +940,10 @@ mod tests {
         assert!(!core.wants_quit() && restarted.borrow().is_empty());
         core.apply(Action::AskRestartAsAdmin("Discord".into()));
         core.apply(Action::Confirm);
-        assert_eq!(*restarted.borrow(), [Some("Discord".to_string())]);
+        assert_eq!(
+            *restarted.borrow(),
+            [purifex_domain::ports::Resume::FindTraces("Discord".into())]
+        );
         assert!(core.wants_quit());
     }
 
@@ -949,6 +959,65 @@ mod tests {
         core.apply(Action::Confirm);
         assert!(!core.wants_quit());
         assert!(core.model().error.as_deref().unwrap().contains("permiso"));
+    }
+
+    #[test]
+    fn without_the_permission_confirming_asks_windows_for_it_and_uninstalls_nothing() {
+        use crate::testing::FakeElevation;
+        use purifex_domain::ports::Resume;
+        let elevation = FakeElevation::default();
+        let restarted = elevation.restarted.clone();
+        let AppsFixture { mut core, log, .. } = apps_page_with(vec![], elevation);
+        core.apply(Action::AskUninstall("HKLM64:Discord".into()));
+        core.apply(Action::Confirm);
+        assert_eq!(
+            *restarted.borrow(),
+            [Resume::Uninstall("HKLM64:Discord".into())]
+        );
+        assert!(core.wants_quit());
+        assert!(core.model().preparing.is_none() && log.borrow().launched.is_empty());
+    }
+
+    #[test]
+    fn if_windows_is_refused_the_question_stays_and_offers_to_go_on_without_it() {
+        let refusing = crate::testing::FakeElevation {
+            refuses: true,
+            ..Default::default()
+        };
+        let AppsFixture { mut core, log, .. } = apps_page_with(vec![], refusing);
+        let id = "HKLM64:Discord".to_string();
+        core.apply(Action::AskUninstall(id.clone()));
+        core.apply(Action::Confirm);
+        assert!(!core.wants_quit() && core.model().uninstall_refused);
+        assert_eq!(core.model().confirm, Some(Confirm::Uninstall(id.clone())));
+        assert!(core
+            .model()
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("Sin permiso"));
+        core.apply(Action::UninstallUnelevated(id));
+        prepared(&mut core);
+        assert_eq!(log.borrow().launched, ["Discord"]);
+    }
+
+    #[test]
+    fn started_again_as_administrator_it_uninstalls_without_asking_twice() {
+        let AppsFixture { mut core, log, .. } = apps_page_with(vec![], administrator());
+        core.resume_uninstall("HKLM64:Discord".into());
+        prepared(&mut core);
+        assert_eq!(log.borrow().launched, ["Discord"]);
+    }
+
+    #[test]
+    fn started_that_way_without_the_permission_it_only_asks() {
+        let AppsFixture { mut core, log, .. } = apps_page();
+        core.resume_uninstall("HKLM64:Discord".into());
+        assert_eq!(
+            core.model().confirm,
+            Some(Confirm::Uninstall("HKLM64:Discord".into()))
+        );
+        assert!(core.model().preparing.is_none() && log.borrow().launched.is_empty());
     }
 
     #[test]
@@ -1026,7 +1095,7 @@ mod tests {
 
     #[test]
     fn the_uninstaller_starts_only_when_the_person_confirms() {
-        let AppsFixture { mut core, log, .. } = apps_page();
+        let AppsFixture { mut core, log, .. } = apps_page_with(vec![], administrator());
         let id = "HKLM64:Discord".to_string();
         core.apply(Action::AskUninstall(id.clone()));
         assert_eq!(core.model().confirm, Some(Confirm::Uninstall(id.clone())));
@@ -1311,7 +1380,8 @@ mod tests {
                     Box::new(FakeCleaning(log.clone())),
                 )
                 .with_processes(Box::new(processes)),
-            ),
+            )
+            .with_elevation(Box::new(administrator())),
         ));
         (core, log)
     }
@@ -1378,7 +1448,8 @@ mod tests {
                 Archive::new(FakeArchive::with(&[])),
             )
             .with_apps(Box::new(installed))
-            .with_cleaning(cleaning),
+            .with_cleaning(cleaning)
+            .with_elevation(Box::new(administrator())),
         ))
     }
 

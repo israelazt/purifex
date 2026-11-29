@@ -4,24 +4,26 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use purifex_domain::ports::Resume;
+
 /// A program that is (or is not) an administrator, and remembers what it was asked to
 /// restart for; the person can say no.
 #[derive(Clone, Default)]
 pub struct FakeElevation {
     pub elevated: bool,
     pub refuses: bool,
-    pub restarted: Rc<RefCell<Vec<Option<String>>>>,
+    pub restarted: Rc<RefCell<Vec<Resume>>>,
 }
 
 impl purifex_domain::ports::Elevation for FakeElevation {
     fn is_elevated(&self) -> bool {
         self.elevated
     }
-    fn restart_elevated(&self, resume: Option<&str>) -> Result<(), String> {
+    fn restart_elevated(&self, resume: &Resume) -> Result<(), String> {
         if self.refuses {
             return Err("no se dio el permiso de administrador".into());
         }
-        self.restarted.borrow_mut().push(resume.map(String::from));
+        self.restarted.borrow_mut().push(resume.clone());
         Ok(())
     }
 }

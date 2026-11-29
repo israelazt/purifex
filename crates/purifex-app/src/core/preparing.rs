@@ -1,12 +1,15 @@
 //! Starting an uninstall without freezing the window: the wizard opens at once on «Preparing»,
 //! the safety nets are made on another thread and the uninstaller is started when they are ready.
 
+use purifex_domain::ports::Resume;
 use purifex_domain::safeguard::Started;
-use purifex_domain::view::{Confirm, Preparing, Wizard};
+use purifex_domain::view::{Action, Confirm, Page, Preparing, Wizard};
 
 use super::watching::Watch;
 use super::Core;
 use crate::services::UninstallPolled;
+
+const WITHOUT_PERMISSION: &str = "Sin permiso de administrador no se puede hacer la copia de seguridad ni quitar los restos del sistema.";
 
 impl Core {
     /// Asks to uninstall an app, saying instead why it cannot be if its uninstaller is gone.
@@ -14,7 +17,55 @@ impl Core {
         let app = self.model.apps.iter().flatten().find(|a| a.id == id);
         self.model.uninstall_blocked =
             app.and_then(|app| self.services.check_uninstaller(app).err());
+        self.model.uninstall_refused = false;
         self.ask(Confirm::Uninstall(id));
+    }
+
+    /// The whole way runs as an administrator, so the permission is asked for here, once:
+    /// the program starts again with it and goes on by itself. If Windows is refused, the
+    /// question stays and offers to uninstall without it.
+    pub(super) fn uninstall_confirmed(&mut self, id: String) {
+        // One that cannot be uninstalled is said without asking Windows for anything.
+        let protected = self
+            .model
+            .apps
+            .iter()
+            .flatten()
+            .any(|a| a.id == id && a.protection().is_some());
+        if self.services.is_elevated() || protected || self.model.uninstall_blocked.is_some() {
+            return self.uninstalled(&id);
+        }
+        match self
+            .services
+            .restart_elevated(&Resume::Uninstall(id.clone()))
+        {
+            Ok(()) => self.quit = true,
+            Err(why) => {
+                purifex_domain::log_error!("uninstall as administrator: {why}");
+                self.model.error = Some(WITHOUT_PERMISSION.into());
+                self.model.uninstall_refused = true;
+                self.ask(Confirm::Uninstall(id));
+            }
+        }
+    }
+
+    pub(super) fn uninstalled_unelevated(&mut self, id: &str) {
+        (self.model.confirm, self.model.error) = (None, None);
+        self.uninstalled(id);
+    }
+
+    /// How the program, started again as an administrator, goes on uninstalling the app the
+    /// person already confirmed. Started without the permission it only asks: nothing is
+    /// uninstalled just because of how the program was started.
+    pub fn resume_uninstall(&mut self, id: String) {
+        self.apply(Action::Go(Page::Apps));
+        while self.needs_tick() {
+            self.tick();
+        }
+        self.apply(Action::AskUninstall(id));
+        if self.services.is_elevated() && self.model.uninstall_blocked.is_none() {
+            self.apply(Action::Confirm);
+        }
     }
 
     /// Uninstalls an app the window lists, after the person confirmed.

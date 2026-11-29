@@ -1011,9 +1011,8 @@ mod tests {
         }
         assert!(!ui.animating());
         let has_dialog = |ops: &[Op]| {
-            ops.iter().any(
-                |o| matches!(o, Op::Text { text, .. } if text.contains("¿Desinstalar Discord?")),
-            )
+            ops.iter()
+                .any(|o| matches!(o, Op::Text { text, .. } if text.contains("Desinstalar Discord")))
         };
         frame_at(&mut ui, &asking, 1000);
         assert!(ui.animating(), "it starts to appear");
@@ -1021,7 +1020,7 @@ mod tests {
         assert!(has_dialog(&first), "a frame later it is there, still faint");
         let alpha = |ops: &[Op]| {
             ops.iter().find_map(|o| match o {
-                Op::Text { text, style, .. } if text.contains("¿Desinstalar Discord?") => {
+                Op::Text { text, style, .. } if text.contains("Desinstalar Discord") => {
                     Some(style.color.a)
                 }
                 _ => None,
@@ -1052,7 +1051,7 @@ mod tests {
         ui.set_reduced_motion(true);
         let asking = apps_model(Some(Confirm::Uninstall("HKLM64:Discord".into())));
         let has = |ops: &[Op]| {
-            ops.iter().any(|o| matches!(o, Op::Text { text, style, .. } if text.contains("¿Desinstalar") && style.color.a == 255))
+            ops.iter().any(|o| matches!(o, Op::Text { text, style, .. } if text.contains("Desinstalar Discord") && style.color.a == 255))
         };
         assert!(has(&frame_at(&mut ui, &asking, 0)));
         assert!(!has(&frame_at(&mut ui, &apps_model(None), 16)));

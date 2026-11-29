@@ -2,7 +2,7 @@
 //! Purifex never runs elevated on its own: removing the traces that need it is the only
 //! reason to ask, and Windows shows its own question (UAC) before anything changes.
 
-use purifex_domain::ports::Elevation;
+use purifex_domain::ports::{Elevation, Resume};
 use windows::core::{w, HRESULT, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
@@ -38,7 +38,7 @@ impl Elevation for WindowsElevation {
         }
     }
 
-    fn restart_elevated(&self, resume: Option<&str>) -> Result<(), String> {
+    fn restart_elevated(&self, resume: &Resume) -> Result<(), String> {
         let exe =
             std::env::current_exe().map_err(|e| format!("no se encuentra el programa: {e}"))?;
         let file = HSTRING::from(exe.as_os_str());
@@ -62,22 +62,24 @@ impl Elevation for WindowsElevation {
     }
 }
 
-/// The arguments of the new run: open the window on the apps page and look for the traces
-/// of the app that was open. The name is quoted, and names that could break out of the
-/// quotes (a `"`, a backslash, a control character) are refused instead of escaped.
-fn resume_arguments(resume: Option<&str>) -> Result<String, String> {
-    let Some(name) = resume else {
-        return Ok("ui".to_string());
+/// The arguments of the new run: open the window on the apps page and go on with `resume`.
+/// The name or id is quoted, and the ones that could break out of the quotes (a `"`, a
+/// backslash, a control character) are refused instead of escaped.
+fn resume_arguments(resume: &Resume) -> Result<String, String> {
+    let (option, value) = match resume {
+        Resume::Nothing => return Ok("ui".to_string()),
+        Resume::FindTraces(name) => ("--find-traces", name),
+        Resume::Uninstall(id) => ("--uninstall", id),
     };
-    let unsafe_name = name.is_empty()
-        || name.chars().count() > 120
-        || name
+    let unsafe_value = value.is_empty()
+        || value.chars().count() > 120
+        || value
             .chars()
             .any(|c| c == '"' || c == '\\' || c.is_control());
-    if unsafe_name {
+    if unsafe_value {
         return Err("el nombre de la app no se puede pasar al reinicio".into());
     }
-    Ok(format!("ui --find-traces \"{name}\""))
+    Ok(format!("ui {option} \"{value}\""))
 }
 
 #[cfg(test)]
@@ -85,19 +87,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_new_run_opens_the_window_looking_for_the_apps_traces() {
-        assert_eq!(resume_arguments(None).unwrap(), "ui");
+    fn the_new_run_opens_the_window_going_on_with_what_was_asked() {
+        let traces = |name: &str| resume_arguments(&Resume::FindTraces(name.into()));
+        assert_eq!(resume_arguments(&Resume::Nothing).unwrap(), "ui");
         assert_eq!(
-            resume_arguments(Some("OBS Studio")).unwrap(),
+            traces("OBS Studio").unwrap(),
             r#"ui --find-traces "OBS Studio""#
         );
-        assert!(resume_arguments(Some("Kdenlive 26.08")).is_ok());
+        assert!(traces("Kdenlive 26.08").is_ok());
+        assert_eq!(
+            resume_arguments(&Resume::Uninstall("HKLM64:Fex Sonda".into())).unwrap(),
+            r#"ui --uninstall "HKLM64:Fex Sonda""#
+        );
     }
 
     #[test]
     fn a_name_that_could_break_out_of_the_quotes_is_refused() {
         for bad in ["", "a\"b", "a\\", "x\ny", &"x".repeat(121)] {
-            assert!(resume_arguments(Some(bad)).is_err(), "{bad:?}");
+            for resume in [
+                Resume::FindTraces(bad.into()),
+                Resume::Uninstall(bad.into()),
+            ] {
+                assert!(resume_arguments(&resume).is_err(), "{bad:?}");
+            }
         }
     }
 

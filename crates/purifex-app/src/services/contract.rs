@@ -3,6 +3,7 @@
 use purifex_domain::app_traces::Trace;
 use purifex_domain::junk::{JunkItem, JunkKind, JunkOutcome};
 use purifex_domain::monitor::InstallLog;
+use purifex_domain::ports::Resume;
 use purifex_domain::startup::StartupItem;
 
 use super::*;
@@ -175,7 +176,7 @@ pub trait Services {
     /// Whether the program runs as an administrator.
     fn is_elevated(&self) -> bool;
     /// Starts the program again as an administrator, looking for the traces of `resume`.
-    fn restart_elevated(&mut self, resume: Option<&str>) -> Result<(), String>;
+    fn restart_elevated(&mut self, resume: &Resume) -> Result<(), String>;
     /// An app was seen to disappear from the list: keep what was known of it.
     fn note_uninstalled(&mut self, app: &InstalledApp) -> Result<(), String>;
     /// Asks for an installer, takes the picture before and starts it (`None`: cancelled).

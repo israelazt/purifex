@@ -291,7 +291,21 @@ impl<'a> Canvas<'a> {
         max_width: f32,
         max_lines: Option<usize>,
     ) -> Vec<String> {
+        // A line break of the text is kept: each of its lines is wrapped on its own.
         let mut lines: Vec<String> = Vec::new();
+        for paragraph in text.split('\n') {
+            self.wrap_line(paragraph, style, max_width, &mut lines);
+        }
+        if let Some(max) = max_lines.filter(|max| lines.len() > *max && *max > 0) {
+            lines.truncate(max);
+            if let Some(last) = lines.last_mut() {
+                last.push('…');
+            }
+        }
+        lines
+    }
+
+    fn wrap_line(&self, text: &str, style: &TextStyle, max_width: f32, lines: &mut Vec<String>) {
         let mut current = String::new();
         for word in text.split_whitespace() {
             let candidate = if current.is_empty() {
@@ -309,13 +323,6 @@ impl<'a> Canvas<'a> {
         if !current.is_empty() {
             lines.push(current);
         }
-        if let Some(max) = max_lines.filter(|max| lines.len() > *max && *max > 0) {
-            lines.truncate(max);
-            if let Some(last) = lines.last_mut() {
-                last.push('…');
-            }
-        }
-        lines
     }
 
     /// A wrapped paragraph; returns the height it took.
@@ -386,6 +393,13 @@ mod tests {
 
     fn style() -> TextStyle {
         theme::mono(10.0, theme::TEXT) // 6 units per character
+    }
+
+    #[test]
+    fn a_line_break_of_the_text_is_kept() {
+        let c = Canvas::new(&FakeText, None);
+        let lines = c.wrap("uno\ndos tres cuatro", &style(), 60.0, None);
+        assert_eq!(lines, ["uno", "dos tres", "cuatro"]);
     }
 
     #[test]

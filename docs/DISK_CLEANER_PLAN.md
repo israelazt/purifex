@@ -189,6 +189,11 @@ caliente. En frío no hay meta hasta medirlo.
 **Hecho cuando:** tests con árboles inventados: la suma no cambia al recortar, y la cobertura da
 la diferencia correcta.
 
+**Hecha (2026-11-28).** «Las 20 mayores» son 20 **partes que no comparten ningún byte**: una
+carpeta con más de 1/20 del total se abre en sus subcarpetas, y lo que le queda fuera de ellas es
+una parte aparte («archivos sueltos y carpetas pequeñas»). Una lista de carpetas anidadas
+repetiría el mismo espacio varias veces.
+
 ### 1.3 Adaptador, consola y página mínima (primera entrega visible)
 1. `platform/disk/walker.rs` con la forma elegida en 1.1: no sigue enlaces de carpetas, cuenta una
    vez cada archivo, usa el tamaño en disco, salta lo que solo está en la nube sin descargarlo y
@@ -266,6 +271,10 @@ ignora con aviso; el tamaño real está anotado.
 **Hecho cuando:** tests: un archivo grande en lo hondo sale una vez; un archivo reescrito del
 mismo tamaño no sale; la diferencia de cobertura se avisa; dos fotos de raíces distintas no se
 comparan.
+
+**Antes de comparar:** con varios hilos, la carpeta en la que cuenta un archivo con varios
+nombres puede cambiar entre dos análisis (ver el resultado de 1.1). Sin resolverlo, la
+comparación mostraría cambios que no ocurrieron. Primera tarea de 2.2, con su test.
 
 ### 2.3 Ver los cambios
 1. `purifex disk changes [--from ID] [--to ID] [--json]` (por defecto, las dos últimas).

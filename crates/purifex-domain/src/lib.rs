@@ -15,6 +15,7 @@ pub mod date;
 pub mod device;
 pub mod device_category;
 pub mod diagnosis;
+pub mod disk;
 pub mod draw;
 pub mod driver_candidate;
 pub mod driver_offers;

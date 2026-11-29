@@ -502,6 +502,9 @@ Lo primero que se nota:
   el programa es de consola y el acceso directo abría una consola vacía al lado; la ventana cierra
   ahora la consola que sea solo suya (`close_own_console`), y la de un terminal se queda.
   Reiniciar como administrador ya usaba `current_exe`.
+- 2026-11-29 · M.4b hecha: indicador de radio 13 dentro de la caja, que no dibuja icono mientras
+  gira; «Dejar de esperar» usa `circle-stop` (no estaba en el repo: añadido de Lucide). Test de las
+  12 rayas dentro de la caja y captura `wizard waiting` revisada.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

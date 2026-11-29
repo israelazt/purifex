@@ -40,6 +40,10 @@ pub fn icon_box(c: &mut Canvas, x: f32, y: f32, size: f32, icon: &'static str, t
     };
     c.fill(rect, 6.0, fill);
     c.stroke(rect, 6.0, 1.0, border);
+    // An empty name leaves the box for something else to fill (the spinner of a wait).
+    if icon.is_empty() {
+        return;
+    }
     let inner = size * 0.5;
     let color = if tone == Tone::Gray {
         theme::TEXT_2

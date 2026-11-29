@@ -9,6 +9,8 @@ use crate::{loaders, theme};
 const WAITING_LINE: &str = "Esperando al desinstalador";
 /// The room the waiting line takes under the body.
 const WAITING_H: f32 = 32.0;
+/// The radius of the spinner: it stays inside the icon box of the heading (40 wide).
+const SPINNER_R: f32 = 13.0;
 /// The height of one part of a checklist.
 const CHECK_H: f32 = 36.0;
 
@@ -30,9 +32,10 @@ pub(crate) fn draw(c: &mut Canvas, busy: &Busy, rect: Rect, y: f32) {
     }
 }
 
-/// A spinner around the icon of the heading and a line that says what is waited for.
+/// A spinner inside the icon box of the heading (which has no icon meanwhile) and a line that
+/// says what is waited for.
 fn waiting(c: &mut Canvas, rect: Rect, y: f32) {
-    loaders::spinner(c, rect.x + 44.0, rect.y + 44.0, 28.0, theme::AMBER);
+    loaders::spinner(c, rect.x + 44.0, rect.y + 44.0, SPINNER_R, theme::AMBER);
     let style = theme::mono(12.5, theme::TEXT_3);
     let x = rect.x + 28.0;
     let after = x + c.width(WAITING_LINE, &style);

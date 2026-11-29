@@ -34,6 +34,10 @@ pub const ICONS: &[(&str, &str)] = &[
         r##"<circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" />"##,
     ),
     (
+        "circle-stop",
+        r##"<circle cx="12" cy="12" r="10" /> <rect x="9" y="9" width="6" height="6" rx="1" />"##,
+    ),
+    (
         "clock",
         r##"<circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" />"##,
     ),

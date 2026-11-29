@@ -62,10 +62,11 @@ pub(crate) fn view(m: &Model) -> Option<DialogView> {
         Some(error) => format!("{body} Problema: {error}"),
         None => body,
     };
-    Some(DialogView {
-        busy: busy_of(m, wizard),
-        ..window(step, title, body, buttons)
-    })
+    let busy = busy_of(m, wizard);
+    let view = window(step, title, body, buttons);
+    // The spinner takes the place of the icon.
+    let icon = if busy == Busy::Spinner { "" } else { view.icon };
+    Some(DialogView { busy, icon, ..view })
 }
 
 /// The sign of what is going on, if the window waits for something.
@@ -106,7 +107,12 @@ fn waiting_step(app: &str) -> Step {
         format!("Termina el desinstalador en su ventana. Purifex sigue solo cuando {app} desaparezca de la lista."),
         vec![
             button("Ocultar", "x", false, Action::CloseWizard),
-            button("Dejar de esperar", "x", false, Action::StopWaiting),
+            button(
+                "Dejar de esperar",
+                "circle-stop",
+                false,
+                Action::StopWaiting,
+            ),
         ],
     )
 }
@@ -243,9 +249,11 @@ pub(crate) fn draw_steps(c: &mut Canvas, rect: Rect, steps: Steps) {
 
 #[cfg(test)]
 mod tests {
+    use purifex_domain::draw::Op;
     use purifex_domain::view::Confirm;
 
     use super::*;
+    use crate::canvas::testing::FakeText;
 
     fn model(wizard: Wizard) -> Model {
         Model {
@@ -291,6 +299,47 @@ mod tests {
         });
         m.traces_open = true;
         assert!(view(&m).is_none(), "step 3 is the traces window");
+    }
+
+    #[test]
+    fn the_spinner_takes_the_place_of_the_icon_and_stays_inside_its_box() {
+        let mut m = model(Wizard::new("Zed"));
+        m.waiting = true;
+        let v = view(&m).unwrap();
+        let mut c = Canvas::new(&FakeText, None);
+        let size = (1440.0, 900.0);
+        crate::dialog::draw(&mut c, &v, 1.0, size, 0.0);
+        let ops = c.finish().0.ops;
+        // The heading's box is the only one of 40 by 40.
+        let boxed = ops
+            .iter()
+            .find_map(|op| match *op {
+                Op::Stroke { rect, .. } if rect.w == 40.0 && rect.h == 40.0 => Some(rect),
+                _ => None,
+            })
+            .expect("the icon box");
+        let inside = |x: f32, y: f32| {
+            x >= boxed.x && x <= boxed.right() && y >= boxed.y && y <= boxed.bottom()
+        };
+        let mut spokes = 0;
+        for op in &ops {
+            match *op {
+                Op::Line {
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    width: 2.0,
+                    ..
+                } => {
+                    spokes += 1;
+                    assert!(inside(x1, y1) && inside(x2, y2), "{op:?}");
+                }
+                Op::Icon { x, y, .. } => assert!(!inside(x, y), "{op:?}"),
+                _ => {}
+            }
+        }
+        assert_eq!(spokes, 12);
     }
 
     #[test]

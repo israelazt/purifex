@@ -86,28 +86,41 @@ impl Core {
             return true;
         }
         self.model.removing = None;
-        self.removal_finished(&work.app, &work.done);
-        if failure.is_some() {
-            self.model.error = failure;
-        }
+        self.removal_finished(&work.app, &work.done, failure);
         true
     }
 
     /// Every trace was tried: what failed stays left alone, and the window says what happened.
-    fn removal_finished(&mut self, name: &str, done: &Removals) {
-        (self.model.traces_open, self.model.unchecked) = (false, Vec::new());
-        // What failed now is added to what failed before for this app: it stays left alone.
+    fn removal_finished(&mut self, name: &str, done: &Removals, failure: Option<String>) {
+        // What failed now is added to what failed before for this app.
         for (t, why) in &done.failed {
             let key = t.key();
             self.model.stuck.retain(|(k, _)| *k != key);
             self.model.stuck.push((key, why.clone()));
         }
-        self.removal_said(name, done.removed.len(), done.failed.len());
-        (self.model.traces, self.model.apps) = (None, None);
         self.model.in_use = (!done.in_use.is_empty()).then(|| InUse {
             app: name.to_string(),
             items: done.in_use.len(),
         });
+        if done.removed.is_empty() {
+            return self.nothing_removed(name, done, failure);
+        }
+        (self.model.traces_open, self.model.unchecked) = (false, Vec::new());
+        self.removal_said(name, done.removed.len(), done.failed.len());
+        (self.model.traces, self.model.apps) = (None, None);
+        self.model.error = failure;
+        self.expect_reading();
+    }
+
+    /// Nothing could be removed: that is not an end. The list stays, as it was, with why.
+    fn nothing_removed(&mut self, name: &str, done: &Removals, failure: Option<String>) {
+        let why = failure.or_else(|| {
+            let (_, why) = done.failed.first()?;
+            Some(format!("No se pudo quitar ningún resto de {name}: {why}."))
+        });
+        self.model.error = why;
+        self.model.message = None;
+        self.model.traces_open = true;
         self.expect_reading();
     }
 }

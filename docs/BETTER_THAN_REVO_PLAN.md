@@ -537,6 +537,15 @@ Lo primero que se nota:
   (`Model::can_remove`, la misma regla en la ventana y al quitar). La nota de la cuarentena queda
   fija bajo la lista. Los tests que usaban «todo» comprueban lo mismo marcándolo todo. Captura
   `wizard review` revisada.
+- 2026-11-29 · M.9 hecha (A.7), **ajustada a lo que dejaron M.8 y M.7** (para que Opus lo revise):
+  - Si no se quita nada, no hay «Listo»: la lista sigue abierta, con sus marcas, y su texto dice
+    «Problema: No se pudo quitar ningún resto de {app}: {motivo}». «Borrar al reiniciar» pasa a
+    estar también en la lista (antes solo en el paso final, que ahí ya no sale).
+  - Todo requiere administrador: como esas filas ya no se marcan (M.8), el botón principal es
+    «Reiniciar como administrador», y `cleaned` pregunta lo mismo por si llega por otro camino.
+  - «Ya se intentó con todos» **no existe**: con un solo botón, pulsar otra vez reintenta (quizá
+    ya se cerró el programa) y vuelve a decir el motivo. Nunca «ningún resto marcado».
+  - **Sin probar en la ventana real** con restos que de verdad pidan administrador.
 
 ## Para el 2026-11-29 (manda sobre «Orden y dependencias»)
 

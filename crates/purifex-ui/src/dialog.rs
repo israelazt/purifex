@@ -649,6 +649,28 @@ mod tests {
     }
 
     #[test]
+    fn when_all_need_an_administrator_the_main_button_asks_for_it_and_a_failure_is_shown() {
+        let mut report = mixed_report(0, 0);
+        report.proposed.push(Trace {
+            location: r"C:\Program Files\obs".into(),
+            ..trace("x", false)
+        });
+        let mut m = model_with(report);
+        m.elevated = Some(false);
+        let v = view(&m).unwrap();
+        assert_eq!(labels(&v), ["Cerrar", "Reiniciar como administrador"]);
+        assert!(v.buttons[1].primary);
+        (m.elevated, m.error) = (Some(true), Some("No se pudo quitar.".into()));
+        m.in_use = Some(purifex_domain::view::InUse {
+            app: "OBS Studio".into(),
+            items: 1,
+        });
+        let v = view(&m).unwrap();
+        assert_eq!(v.body, "Problema: No se pudo quitar.");
+        assert!(v.corner.iter().any(|b| b.label == "Borrar al reiniciar"));
+    }
+
+    #[test]
     fn more_traces_than_fit_scroll_inside_a_window_of_fixed_height() {
         let few = view(&model_with_traces(3)).unwrap();
         let many = view(&model_with_traces(40)).unwrap();

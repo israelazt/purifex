@@ -3,7 +3,7 @@
 
 use purifex_domain::ports::Resume;
 use purifex_domain::scan_mode::ScanMode;
-use purifex_domain::view::{Model, Wizard};
+use purifex_domain::view::{Confirm, Model, Wizard};
 
 use super::Core;
 
@@ -67,10 +67,29 @@ impl Core {
     pub(super) fn cleaned(&mut self, name: &str) {
         let checked = self.checked_traces();
         if checked.is_empty() {
-            self.model.message = Some("No hay ningún resto marcado.".into());
+            if self.all_need_admin() {
+                return self.ask(Confirm::RestartAsAdmin(name.to_string()));
+            }
+            let listed = self.model.traces.as_ref().map_or(0, |r| r.listed().len());
+            self.model.message = Some(
+                if listed == 0 {
+                    "No hay restos que quitar."
+                } else {
+                    "No hay ningún resto marcado."
+                }
+                .into(),
+            );
             return;
         }
         self.begin_removal(name, &checked);
+    }
+
+    /// Whether there are traces and none can be removed without being an administrator.
+    fn all_need_admin(&self) -> bool {
+        self.model.traces.as_ref().is_some_and(|report| {
+            let listed = report.listed();
+            !listed.is_empty() && listed.iter().all(|t| !self.model.can_remove(t))
+        })
     }
 
     /// The traces to remove, by key.

@@ -2102,6 +2102,62 @@ mod tests {
     }
 
     #[test]
+    fn when_nothing_can_be_removed_it_is_not_an_end_and_trying_again_says_why_again() {
+        use crate::testing::FakeApps;
+        let installed = FakeApps::default();
+        let (mut c, log) = two_traces_core(&installed);
+        log.borrow_mut().stuck = vec![
+            r"C:\ProgramData\obs-studio".into(),
+            r"C:\ProgramData\OBS Studio".into(),
+        ];
+        settle(&mut c);
+        c.apply(Action::Go(Page::Apps));
+        settle(&mut c);
+        c.apply(Action::FindTraces("OBS Studio".into()));
+        settle(&mut c);
+        for _ in 0..2 {
+            c.apply(Action::CleanChecked("OBS Studio".into()));
+            settle(&mut c);
+            assert!(c.model().traces_open, "the list stays");
+            assert!(c.model().wizard.as_ref().is_none_or(|w| w.done.is_none()));
+            let error = c.model().error.as_deref().unwrap();
+            assert!(error.contains("No se pudo quitar ningún resto"), "{error}");
+            assert_ne!(
+                c.model().message.as_deref(),
+                Some("No hay ningún resto marcado.")
+            );
+            assert_eq!(c.model().stuck.len(), 2);
+        }
+    }
+
+    #[test]
+    fn if_every_trace_needs_an_administrator_it_asks_to_restart_and_tries_nothing() {
+        use crate::testing::FakeApps;
+        let installed = FakeApps::default();
+        let (mut c, log) = core_finding(
+            &installed,
+            crate::testing::FakeProcesses::default(),
+            vec![purifex_domain::app_traces::Candidate {
+                location: r"C:\Program Files\OBS Studio".into(),
+                bytes: 10,
+                ..Default::default()
+            }],
+        );
+        settle(&mut c);
+        c.apply(Action::Go(Page::Apps));
+        settle(&mut c);
+        c.apply(Action::FindTraces("OBS Studio".into()));
+        settle(&mut c);
+        c.model.elevated = Some(false);
+        c.apply(Action::CleanChecked("OBS Studio".into()));
+        assert_eq!(
+            c.model().confirm,
+            Some(Confirm::RestartAsAdmin("OBS Studio".into()))
+        );
+        assert!(log.borrow().removed.is_empty() && c.model().removing.is_none());
+    }
+
+    #[test]
     fn with_nothing_checked_nothing_is_removed_and_the_user_is_told() {
         use crate::testing::FakeApps;
         let installed = FakeApps::default();

@@ -79,6 +79,17 @@ fn buttons(m: &Model, report: &CleanReport) -> Vec<Btn> {
         };
         return vec![close, uninstall];
     }
+    let listed = report.listed();
+    if !listed.is_empty() && listed.iter().all(|t| !m.can_remove(t)) {
+        // Nothing here can go without the permission: asking for it is the way forward.
+        let restart = Btn {
+            label: "Reiniciar como administrador".into(),
+            icon: "shield-check",
+            primary: true,
+            action: Some(Action::AskRestartAsAdmin(report.app.clone())),
+        };
+        return vec![close, restart];
+    }
     vec![close, remove_button(m, report)]
 }
 
@@ -124,8 +135,15 @@ fn corner_buttons(m: &Model, report: &CleanReport) -> Vec<Btn> {
         primary: false,
         action: Some(Action::AskCloseProcesses(r.app.clone())),
     });
+    let at_reboot = m.in_use.as_ref().map(|in_use| Btn {
+        label: "Borrar al reiniciar".into(),
+        icon: "trash-2",
+        primary: false,
+        action: Some(Action::AskDeleteAtReboot(in_use.app.clone())),
+    });
     std::iter::once(mode)
         .chain(restart_button(m, report))
+        .chain(at_reboot)
         .chain(close)
         .collect()
 }
@@ -142,6 +160,10 @@ fn restart_button(m: &Model, report: &CleanReport) -> Option<Btn> {
 
 /// What the window says above the list; when the search was cut short, that too.
 fn traces_body(m: &Model, report: &CleanReport) -> String {
+    // Something went wrong with this list: that is what has to be read.
+    if let Some(error) = &m.error {
+        return format!("Problema: {error}");
+    }
     if report.still_installed {
         return format!(
             "{} sigue instalada, así que esto aún no son restos: lo usa la propia app. Pulsa «Desinstalar y limpiar»: se abre su desinstalador y, cuando termine, Purifex busca lo que deje y te lo muestra para quitarlo.",

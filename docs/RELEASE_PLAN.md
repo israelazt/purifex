@@ -13,6 +13,12 @@
   completas.
 - Dos programas: `purifex.exe` (consola, la orden) y `purifexw.exe` (la ventana del menú Inicio).
 
+## R0 · Antes de cada etiqueta
+
+Una línea en `E2E_LOG.md` para el commit que se va a etiquetar, con todo en «pasa». Sin ella no
+hay etiqueta, aunque las pruebas automáticas y el paquete estén en verde: la 0.1.0 salió así y
+ningún desinstalador arrancaba desde la ventana.
+
 ## R1 · Empaquetado — hecho
 
 `fexarium.json`, `--version`, `purifexw.exe`, `LICENSE`, `THIRD_PARTY.md`, `tools/package.ps1`,

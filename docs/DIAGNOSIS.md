@@ -274,3 +274,27 @@ añade el paso «R0: línea en `E2E_LOG.md` para este commit» antes de etiqueta
 
 R3 de `RELEASE_PLAN.md` (borrado al reiniciar, `HKLM` en Arranque, `Temp` real, «reiniciar como
 administrador» desde el menú Inicio), App E sin probar, MCP desde un cliente real y su README.
+
+## 7. Estado de las tareas (2026-12-04, tras los arreglos)
+
+Hecho y con tests, en commits locales. **Nada de esto se ha probado todavía en la ventana.**
+
+| Tarea | Estado |
+|---|---|
+| P0.1 `.app-b` | Decidido por el autor: se deja ir |
+| P0.2 Quitar la 0.1.0 del catálogo | Pendiente del autor |
+| P0.3 Medir un punto de restauración | Pendiente del autor |
+| P0.4 Prueba de punta a punta como requisito | Hecho (`RELEASE_PLAN.md` R0, `E2E_LOG.md`) |
+| P1.1 Un punto cada 30 min; lote fuera del hilo | Hecho |
+| P1.2 Cabecera honesta | Hecho |
+| P1.3 Forzar deja desmarcada la carpeta grande o del perfil | Hecho. Matiz: `AppData` no cuenta como perfil (ahí se instalan programas); pesa la regla de los 500 MB |
+| P1.4 `PATH` | Hecho; la vista previa en un equipo real propone la entrada que quedó |
+| P1.5 Reinicio sin consola | Hecho |
+| P2.1 Sin `cmd`; `HKCU` sin elevar | Hecho. **Sin verificar:** el lanzamiento desde una ventana elevada (hay un test `#[ignore]` en `as_the_person.rs` que necesita administrador). Un desinstalador de `HKCU` que exija administrador no se lanza: se dice |
+| P2.2 Caducidad avisada; leer no borra | Hecho |
+| P2.3 Fuera del hilo de la ventana | Parcial: desinstalar en lote, vaciar y caducar. **Siguen en el hilo** devolver restos y devolver todo |
+| P2.4 CPU con el indicador girando | Pendiente: necesita la ventana esperando (paso 5 de `E2E_LOG.md`) |
+| P2.5 Cerrar en menos de 10 s | Pendiente. El borrado a medias ya se reanuda al volver a abrir |
+| P2.6 «Forzado» por lo pedido | Hecho |
+| P2.7 Auxiliar elevado | Solo plan (`ELEVATED_HELPER_PLAN.md`) |
+

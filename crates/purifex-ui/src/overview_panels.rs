@@ -165,7 +165,7 @@ pub(crate) fn console_height(c: &Canvas, width: f32, lines: &[ConsoleLine]) -> f
 const PRINCIPLES: [(&str, &str); 3] = [
     (
         "Con tu permiso",
-        "Pregunta antes de quitar o cambiar algo. Los restos de una app se guardan 7 días.",
+        "Pregunta antes de quitar o cambiar algo. Lo que quita Purifex se guarda 7 días, salvo lo que se borra al reiniciar.",
     ),
     ("Sin telemetría", "Nada sale de tu PC."),
     ("Datos locales", "Las grabaciones se guardan solo en tu PC."),

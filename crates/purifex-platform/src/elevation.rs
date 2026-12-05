@@ -1,6 +1,7 @@
 //! Whether the program runs as an administrator, and how it asks to start again as one.
-//! Purifex never runs elevated on its own: removing the traces that need it is the only
-//! reason to ask, and Windows shows its own question (UAC) before anything changes.
+//! Purifex never runs elevated on its own: it asks only to do something the person chose
+//! that needs it (removing an app or its traces, applying or undoing a fix), and Windows
+//! shows its own question (UAC) before anything changes.
 
 use std::path::{Path, PathBuf};
 

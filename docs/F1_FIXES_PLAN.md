@@ -257,6 +257,139 @@ explica aquel fallo. Explicarlo es que la próxima vez que falle, el mensaje dig
 
 **Hecho cuando:** pasan esas pruebas.
 
+## Bloque 4 · Lo que encontró la revisión del bloque 1 (2026-12-05, Opus)
+
+Revisión del diff `ce1f7ef..1704dfe`. La comprobación está en verde (sin la prueba de punta a
+punta). F1.17 y F1.18 están **probadas** con pruebas de usar y tirar, ya quitadas. Van de más a
+menos grave.
+
+### F1.17 Las DLL que el `.exe` importa se cargan desde su carpeta (grave)
+
+`SetDefaultDllDirectories` (F1.10) solo vale para lo que se carga **después** de `main`. Las
+DLL que el `.exe` importa las carga Windows antes. En `target\release\purifex.exe` hay ocho
+que no son `KnownDLLs`, y Windows las busca primero en la carpeta del `.exe`: `pdh`, `d2d1`,
+`dwmapi`, `dwrite`, `sfc`, `cfgmgr32`, `powrprof` y `bcryptprimitives`.
+
+**Probado:** una copia del `.exe` en una carpeta temporal, con una `dwmapi.dll` falsa (64 bytes)
+al lado, termina con `0xC000012F` («no es una imagen válida»). Eso quiere decir que Windows cargó
+la falsa. Una DLL de verdad dejada en `%LOCALAPPDATA%\Fexarium\apps\purifex\current` se
+ejecutaría dentro del Purifex con permisos.
+
+**Solución, también probada:** enlazar con `/DEPENDENTLOADFLAG:0x800`
+(`LOAD_LIBRARY_SEARCH_SYSTEM32`). Con esa bandera, la misma copia con la misma DLL falsa
+arranca normal (código `0x2`, igual que sin la DLL falsa).
+
+1. `apps/purifex/build.rs` (nuevo, o el que haya): si `CARGO_CFG_TARGET_ENV` es `msvc`,
+   `println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800")`, para que valga para
+   `purifex` y `purifexw`. Fuera de `msvc`, nada: CI en Linux tiene que seguir en verde.
+2. `apps/purifex/tests/dll_planting.rs`, siguiendo el modelo de `own_console.rs`. Para cada
+   binario (`env!("CARGO_BIN_EXE_purifex")` y `purifexw`):
+   - lo copia a una carpeta temporal propia;
+   - lo ejecuta con un argumento que no hace nada y guarda su código de salida;
+   - pone al lado una `dwmapi.dll` de 64 bytes, lo ejecuta otra vez y comprueba que sale con
+     el **mismo** código, y que nunca es `0xC000012F`;
+   - borra la carpeta.
+   Antes del paso 1 esta prueba falla. Compruébalo.
+3. Ejecución real con la carpeta de datos aparte, como en F1.10:
+   - la ventana abre;
+   - capturas de Inicio y de Rendimiento;
+   - la GPU se lee;
+   - con `Get-Process purifex | % Modules` se ve cargado el controlador de vídeo (en el
+     equipo del autor, el de NVIDIA). Así se sabe que D2D usa la tarjeta y no el dibujo por
+     software, que es en lo que acaba sin avisar si algo falla.
+
+   Esto último también confirma `SetDefaultDllDirectories`, que nadie había mirado.
+4. Corrige el registro de F1.10 en `FINISH_PLAN.md`: el commit `eb4e08d` dice «no library is
+   looked for next to it», y eso solo era verdad para las DLL cargadas después de `main`.
+
+**Hecho cuando:** la prueba del paso 2 falla sin la bandera y pasa con ella, y la ejecución del
+paso 3 está anotada con el nombre del módulo de vídeo.
+
+### F1.18 Se puede devolver con un desinstalador abierto, un lote o una instalación vigilada (media)
+
+`restore_asked` espera si hay un borrado (`removing`) o una preparación (`preparing`), pero no
+en estos casos:
+- **Un desinstalador abierto** (`model.waiting` / `self.watching`). Probado: con el de
+  «OBS Studio» abierto, `RestoreApp("Discord")` empieza («Devolviendo lo de Discord…»).
+- **Un lote** (`model.batch`). Cuando acaba un desinstalador, `batch_step` → `start_next`
+  prepara y abre el siguiente por su cuenta, sin pasar por ninguna `Action`, así que
+  `changes_the_computer` no lo para aunque se esté devolviendo.
+- **Una instalación vigilada** (`model.monitoring`). Lo que se devuelve entra en la diferencia
+  de antes y después, y se apunta como instalado por otra app. Si después se desinstala esa
+  app usando su registro, se quitaría lo que se acababa de devolver.
+
+1. Una sola función en `core/restoring.rs`, `something_half_done(&self) -> Option<&'static str>`,
+   que dice qué está a medias: borrado, preparación, desinstalador abierto, lote o instalación
+   vigilada. `restore_asked` la usa y el mensaje nombra lo que hay a medias («Espera: hay un
+   desinstalador abierto.»).
+2. `start_next` (`core/batch.rs`) no empieza el siguiente mientras se devuelve. Lo deja para el
+   primer `tick` en que `restoring` sea `None`; mientras tanto, el lote dice «esperando a que
+   termine de devolver».
+3. Tests en `core.rs`:
+   - con un desinstalador abierto (como en
+     `a_slow_restore_point_leaves_the_window_free_…`), `RestoreApp` no empieza;
+   - lo mismo con `MonitorStart` hecho;
+   - un lote de dos apps en el que se empieza a devolver mientras corre el primer
+     desinstalador da «Espera»;
+   - un lote cuyo primer desinstalador termina durante una devolución empezada antes del lote
+     no abre el segundo hasta que la devolución acaba. Para eso hay que poder empezar a devolver
+     y después el lote: si el paso 1 ya lo impide, este caso se cubre con la prueba de
+     `start_next` del paso 2.
+
+**Hecho cuando:** pasan esas pruebas y las de devolver que ya había.
+
+### F1.19 Las guardas no leen dos archivos (media-baja)
+
+`before_the_tests_module` corta en el primer `#[cfg(test)]` seguido de `mod tests`, y eso
+incluye `mod tests;`, que va arriba del archivo. Así, todo lo que sigue no lo ve ninguna guarda
+que use esa función: la de lanzar programas, la de líneas de producción ni la de `println!`.
+Pasa en dos archivos:
+- `crates/purifex-domain/src/disk/category.rs`: la declaración está en la línea 6 de 188;
+- `crates/purifex-platform/src/disk/mod.rs`: en la línea 7 de 49.
+
+1. Solo se corta en `mod tests {`. Un `#[cfg(test)] mod tests;` se salta (esa línea sola), y
+   se sigue leyendo.
+2. Un test de la función con los dos casos.
+
+**Hecho cuando:** pasa ese test y las guardas siguen en verde con los dos archivos leídos
+enteros. Si sale algo en rojo, se arregla en esta misma tarea o pasa a ser una tarea nueva.
+
+### F1.20 La segunda regla de la guarda no protege nada (baja)
+
+La regla de las cadenas anchas (`names_a_program_or_library`) se añadió para `w!("regedit")` y
+similares, pero tal como está no sirve:
+- **En los archivos de la lista** solo marca el archivo como «usado», así que no protege nada:
+  un `w!("cmd.exe")` en `regedit.rs` pasaría.
+- **Fuera de la lista**, una cadena por sí sola no lanza nada sin una de las palabras de la
+  primera regla, y esa ya falla.
+- Además se esquiva con `w!(r"regedit")`, `h!("cmd.exe")` y `HSTRING::from(r"cmd.exe")`.
+
+1. La regla falla **en cualquier archivo**, también en los de la lista: ningún archivo puede
+   escribir un nombre de programa o DLL sin ruta en una cadena ancha. Lo de los archivos
+   permitidos tiene que llegar con su ruta (`system_tools`, `current_exe`, la ruta registrada).
+2. Que vea también `w!(r"`, `h!("`, `h!(r"` y `HSTRING::from(r"`.
+3. Añádelas al test `every_way_of_naming_a_program_that_slipped_by_is_seen`, junto con un caso
+   en un archivo de la lista.
+
+**Hecho cuando:** un `w!("cmd.exe")` puesto a mano en `regedit.rs` hace fallar la guarda.
+Pruébalo y quítalo.
+
+### F1.21 `settle_put_back` se fía de la ruta absoluta de la copia (baja)
+
+`settled_outside` mira `entry.kept` tal como se escribió. Si la carpeta de datos cambia de
+sitio, todas las copias «faltan»: por ejemplo, si se usó una carpeta aparte, se movió el perfil
+o se restauró una copia de seguridad. Entonces cada resto cuyo sitio vuelve a existir, porque la
+app se reinstaló, se anota como devuelto, y su copia de verdad se queda en la cuarentena sin
+aparecer en la lista y sin soltarse nunca.
+
+1. `settled_outside` devuelve `false` si `kept` no está dentro de la carpeta de cuarentena de
+   **este** almacén (`base/quarantine/<seq>/…`).
+2. Test en `quarantine.rs`: una entrada con `kept` fuera de la cuarentena y su sitio ocupado no
+   cuenta como devuelta.
+3. Corrige la fila de «Riesgos» de este plan que dice «no se pierde nada».
+
+**Hecho cuando:** pasa ese test.
+
 ## Orden y dependencias
 
 ```
@@ -266,8 +399,10 @@ F1.13 después de F1.9 (b y a tocan las mismas pruebas de cierre)
 F1.14, F1.15, F1.16  sueltas
 ```
 
-El camino más corto a algo útil: F1.9 → F1.10 → F1.11 → F1.12. Con esas cuatro, F3.1 puede
-hacerse. Las demás pueden ir mientras tanto o justo después, siempre antes de F4.
+El camino más corto a algo útil: F1.9 → F1.10 → F1.11 → F1.12, hechas. Tras la revisión del
+bloque 1: **F1.17 → F1.18, y después F3.1**. Las dos cambian el paquete que el autor va a
+probar, y hacer F3.1 antes obligaría a repetirlo. F1.13–F1.16 y F1.19–F1.21 pueden ir mientras
+tanto o justo después, siempre antes de F4.
 
 **Pausa de revisión (Opus)** al terminar el bloque 1, y otra al terminar todo.
 
@@ -276,7 +411,7 @@ hacerse. Las demás pueden ir mientras tanto o justo después, siempre antes de 
 | Riesgo | Mitigación |
 |---|---|
 | `SetDefaultDllDirectories` rompe algo que carga DLL de su propia carpeta (GPU, texto) | Punto de decisión en F1.10.4: ejecución real, y si falla se quita y se anota |
-| `settle_put_back` marca como devuelto algo que la persona volvió a poner a mano | Es verdad que está en su sitio: el historial dice «ya estaba en su sitio», que es cierto. La copia ya no existe, así que no se pierde nada |
+| `settle_put_back` marca como devuelto algo que la persona volvió a poner a mano | Es verdad que está en su sitio: el historial dice «ya estaba en su sitio», que es cierto. Pero si la copia «falta» solo porque la carpeta de datos cambió de sitio, sí se pierde: lo corrige F1.21 |
 | `changes_the_computer` bloquea un flujo que hoy funciona (un `Confirm` durante una devolución) | Es lo que se busca. Las pruebas de devolver que ya había deben pasar sin cambios; si una no pasa, se para y se pregunta |
 | La guarda nueva sale en rojo por archivos que hoy son legítimos | El paso F1.11.2 hace primero el inventario con `grep`; cada uno entra con su motivo o se convierte en tarea |
 | F1.13c mide sobre el equipo del autor | Solo con `fex-sonda` (la app de pruebas), nunca con apps reales; lo que se quita es suyo y vuelve con su propio recorrido |

@@ -130,6 +130,31 @@ F5 puede empezar en cuanto F4 esté subido; no espera a nada más.
   `WindowsTool` y el mensaje dice qué hacer (abrir Purifex sin permisos o usar la Configuración
   de Windows).
 
+**De la revisión del bloque 1 de `F1_FIXES_PLAN.md` (2026-12-05, Opus).** Los pasos de cada una
+están en ese plan, en su bloque 4.
+
+- **F1.17** (grave) Windows carga las ocho DLL que importa el `.exe` (las que no son
+  `KnownDLLs`) desde su carpeta, antes de `main`, y `SetDefaultDllDirectories` no llega a
+  tiempo. Probado: una `dwmapi.dll` falsa al lado de una copia del `.exe` se carga. Enlazar con
+  `/DEPENDENTLOADFLAG:0x800` lo evita, también probado. *Hecho cuando* una prueba con una DLL
+  falsa al lado falla sin la bandera y pasa con ella, y una ejecución real muestra el controlador
+  de vídeo cargado.
+- **F1.18** (media) Se puede empezar a devolver con un desinstalador abierto (probado), durante
+  un lote (el siguiente desinstalador se abre solo, sin pasar por ninguna acción) y durante una
+  instalación vigilada (lo devuelto se apuntaría como instalado por otra app). *Hecho cuando*
+  en esos tres casos devolver dice «Espera», y un lote no abre el siguiente desinstalador
+  mientras se devuelve.
+- **F1.19** (media-baja) Las guardas cortan en `#[cfg(test)] mod tests;` y no leen el resto de
+  `domain/disk/category.rs` ni de `platform/disk/mod.rs`. *Hecho cuando* esos dos archivos se
+  leen enteros y las guardas siguen en verde.
+- **F1.20** (baja) La regla de las cadenas anchas no protege nada: en los archivos de la lista
+  solo los marca como usados, y se esquiva con `r"…"` y `h!`. *Hecho cuando* un `w!("cmd.exe")`
+  en `regedit.rs` hace fallar la guarda.
+- **F1.21** (baja) `settle_put_back` se fía de la ruta absoluta de la copia: si la carpeta de
+  datos cambia de sitio, anota como devuelto lo que no lo está y deja su copia sin listar.
+  *Hecho cuando* una copia que no está dentro de la cuarentena del almacén nunca cuenta como
+  devuelta.
+
 Visto y correcto: quitar `was_forced` (F1.2). Su único uso era decidir si se aplicaba la regla,
 y la regla ahora vale siempre, así que guardar ese dato no serviría de nada. La excepción
 de `Environment` (F1.3) no se puede esquivar: rechaza partes vacías, `.`, `..` y `HKLM`. Las
@@ -240,3 +265,4 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 - 2026-12-05 · F1.11 hecho: la guarda es una lista de ocho archivos con motivo, y falla también si una entrada sobra. Probada a mano con un `Command::new(r"reg")` en `junk.rs`. Tres de las formas de la revisión (`w!("regedit")`, `w!("nvml.dll")`, `HSTRING::from("cmd.exe")`) no usan ninguna de las palabras del plan: se añadió una segunda regla para cadenas anchas que nombran un `.exe`, un `.dll` o una herramienta de Windows.
 - 2026-12-05 · F1.12 hecho: `Action::changes_the_computer` (en `domain/view_changes.rs`, porque `view.rs` ya es grande) nombra todas las acciones; mientras se devuelve no empieza ninguna que cambie el equipo, y no se devuelve con un borrado o una preparación en marcha.
 - 2026-12-05 · Bloque 1 de `F1_FIXES_PLAN.md` (F1.9–F1.12) listo para la revisión de Opus.
+- 2026-12-05 · Revisión del bloque 1 de `F1_FIXES_PLAN.md` (Opus), diff `ce1f7ef..1704dfe`: comprobación en verde (sin la prueba de punta a punta). Cinco tareas nuevas, de F1.17 a F1.21; F1.17 (con su solución) y F1.18 están probadas con pruebas de usar y tirar, ya quitadas. Bien hecho: `settle_put_back` con claves y tareas, la parada del hilo bajo el mismo cerrojo, la lista sin `_` de `changes_the_computer` (las «no cambia nada» están bien puestas) y el test de `nvml`. F3.1 espera a F1.17 y F1.18.

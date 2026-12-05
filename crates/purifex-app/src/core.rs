@@ -1659,7 +1659,7 @@ mod tests {
     }
 
     #[test]
-    fn closing_while_an_uninstall_is_prepared_ends_at_once_and_starts_nothing() {
+    fn closing_while_an_uninstall_is_prepared_ends_at_once() {
         use crate::testing::{CleanLog, FakeCleaning, FakeFinder, FakeRestorePoints};
         let installed = crate::testing::FakeApps::default();
         installed.0.borrow_mut().push(fake_app("OBS Studio"));
@@ -1736,7 +1736,8 @@ mod tests {
         let (mut c, log) = removing_slowly(200);
         let began = Instant::now();
         c.close_within(Duration::from_millis(100));
-        assert!(began.elapsed() < Duration::from_secs(1));
+        // The limit, the trace that had already started and a margin.
+        assert!(began.elapsed() < Duration::from_millis(100 + 200 + 100));
         assert!(c.removing.is_none());
         let log = log.borrow();
         assert!(log.removed.len() < 3, "{:?}", log.removed);

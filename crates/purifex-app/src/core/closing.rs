@@ -1,6 +1,7 @@
 //! The window is closing with work going on. What the person confirmed and is quick to end is
 //! finished, so the log says what really happened; what has not started is dropped. It never
-//! takes longer than [`CLOSE_LIMIT`]: a program must close when asked to.
+//! goes on past [`CLOSE_LIMIT`]: a program must close when asked to. The limit is looked at
+//! between one trace and the next: a trace that has started is finished.
 
 use std::time::{Duration, Instant};
 

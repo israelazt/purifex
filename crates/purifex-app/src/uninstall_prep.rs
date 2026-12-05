@@ -84,3 +84,45 @@ impl UninstallPrep {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    use purifex_domain::apps::InstalledApp;
+
+    use super::*;
+    use crate::testing::{CleanLog, FakeCleaning, FakeFinder, FakeRestorePoints};
+    use crate::Cleaning;
+
+    /// The preparation of an uninstall whose restore point takes `ms`.
+    fn slow_job(ms: u64) -> UninstallJob {
+        let log = Rc::new(RefCell::new(CleanLog::default()));
+        let cleaning = Cleaning::new(
+            Box::new(FakeFinder(vec![])),
+            Box::new(FakeCleaning(log.clone())),
+            Box::new(FakeCleaning(log)),
+        )
+        .with_restore_points(Box::new(FakeRestorePoints {
+            takes_ms: ms,
+            ..Default::default()
+        }));
+        let app = InstalledApp {
+            id: "a".into(),
+            name: "Alpha".into(),
+            ..Default::default()
+        };
+        cleaning.prepare_uninstall(&[app], "a").expect("a job")
+    }
+
+    #[test]
+    fn what_was_cancelled_is_never_picked_up_even_after_it_ends() {
+        let mut prep = UninstallPrep::default();
+        prep.start(slow_job(200)).expect("started");
+        prep.cancel();
+        std::thread::sleep(Duration::from_millis(400));
+        assert!(matches!(prep.poll(), Polled::Idle));
+    }
+}

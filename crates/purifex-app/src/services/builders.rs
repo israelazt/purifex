@@ -13,6 +13,7 @@ impl<I, C, S, C2, F, A> App<I, C, S, C2, F, A> {
             archive,
             fixer: Fixer::disabled(),
             offering: Offering::default(),
+            device_read: Default::default(),
             disk: Default::default(),
             trace_search: Default::default(),
             restore_run: Default::default(),
@@ -107,6 +108,13 @@ impl<I, C, S, C2, F, A> App<I, C, S, C2, F, A> {
     /// Where the proposals for drivers are kept (none until given).
     pub fn with_candidates(mut self, candidates: Candidates) -> Self {
         self.candidates = candidates;
+        self
+    }
+
+    /// How the devices are read off the thread of the window, for the page of fixes
+    /// (read where they are asked for until given).
+    pub fn with_device_read(mut self, read: crate::device_read::DeviceRead) -> Self {
+        self.device_read = read;
         self
     }
 

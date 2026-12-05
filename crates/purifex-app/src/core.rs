@@ -41,6 +41,8 @@ pub struct Core {
     batch_preparing: Option<String>,
     /// What had been in the quarantine for seven days was already let go this time.
     expired_checked: bool,
+    /// The page of fixes waits for the devices to be read.
+    reading_devices: bool,
     /// The traces still to move to the quarantine, a slice at a time.
     removing: Option<removing::RemovalQueue>,
 }
@@ -65,6 +67,7 @@ impl Core {
             quit: false,
             expired_checked: false,
             removing: None,
+            reading_devices: false,
         }
     }
 
@@ -246,7 +249,7 @@ impl Core {
             self.model.error = Some(errors.join(" · "));
         }
         self.pending = self.still_polling();
-        self.model.busy = false;
+        self.model.busy = self.reading_devices && self.model.page == Page::Fixes;
         true
     }
 
@@ -795,6 +798,41 @@ mod tests {
         }
         assert!(longest < Duration::from_millis(50), "{longest:?}");
         assert_eq!(log.borrow().restored.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn the_page_of_fixes_waits_for_the_devices_without_holding_the_window() {
+        use crate::device_read::DeviceRead;
+        struct Slow;
+        impl purifex_domain::ports::SystemInventory for Slow {
+            fn devices(&self) -> Result<Vec<Device>, String> {
+                std::thread::sleep(Duration::from_millis(200));
+                Ok(vec![])
+            }
+        }
+        let app = App::new(
+            Scanner::new(FakeInventory::with(vec![]), FakeClock::ticking(1)),
+            Recorder::new(
+                FakeSampler::new(0, 1, true),
+                FakeClock::ticking(0),
+                FakeFile::default(),
+            ),
+            Archive::new(FakeArchive::with(&[])),
+        )
+        .with_device_read(DeviceRead::new(std::sync::Arc::new(Slow)));
+        let mut c = Core::new(Box::new(app));
+        c.tick();
+        c.apply(Action::Go(Page::Fixes));
+        let (began, mut longest) = (Instant::now(), Duration::ZERO);
+        while c.model().fixes.is_none() && began.elapsed() < Duration::from_secs(5) {
+            assert!(c.needs_tick(), "it goes on asking");
+            let tick = Instant::now();
+            c.tick();
+            longest = longest.max(tick.elapsed());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(longest < Duration::from_millis(50), "{longest:?}");
+        assert!(c.model().fixes.is_some() && !c.model().busy);
     }
 
     #[test]

@@ -1,6 +1,9 @@
 //! What the startup page asks for, over the port that reads and changes it.
 
 use super::*;
+use crate::device_read::Polled;
+use purifex_domain::fix::Proposal;
+use purifex_domain::ports::{PerformanceSampler, SessionArchive, SessionFile};
 
 impl<I: SystemInventory, C: Clock, S, C2, F, A> App<I, C, S, C2, F, A> {
     /// The devices some fixes are justified by. Without them those are not offered.
@@ -9,6 +12,29 @@ impl<I: SystemInventory, C: Clock, S, C2, F, A> App<I, C, S, C2, F, A> {
             purifex_domain::log_warn!("the devices could not be read: {error}");
             Vec::new()
         })
+    }
+}
+
+impl<I, C, S, C2, F, A> App<I, C, S, C2, F, A>
+where
+    I: SystemInventory,
+    C: Clock,
+    S: PerformanceSampler,
+    C2: Clock,
+    F: SessionFile,
+    A: SessionArchive,
+{
+    pub(super) fn polled_fixes(&mut self) -> Option<Result<Vec<Proposal>, String>> {
+        let devices = match self.device_read.poll() {
+            Polled::Working => return None,
+            Polled::Here => self.devices_for_fixes(),
+            Polled::Done(found) => found.unwrap_or_else(|error| {
+                purifex_domain::log_warn!("the devices could not be read: {error}");
+                Vec::new()
+            }),
+        };
+        let latest = self.archive.latest();
+        Some(self.fixer.proposals(latest.as_ref(), &devices))
     }
 }
 

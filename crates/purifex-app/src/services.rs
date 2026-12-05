@@ -45,6 +45,7 @@ pub struct App<I, C, S, C2, F, A> {
     archive: Archive<A>,
     fixer: Fixer,
     offering: Offering,
+    device_read: crate::device_read::DeviceRead,
     disk: DiskScans,
     trace_search: TraceSearch,
     restore_run: crate::restore_run::RestoreRun,
@@ -110,6 +111,10 @@ where
         let latest = self.archive.latest();
         self.fixer
             .proposals(latest.as_ref(), &self.devices_for_fixes())
+    }
+
+    fn fixes_when_ready(&mut self) -> Option<Result<Vec<Proposal>, String>> {
+        self.polled_fixes()
     }
 
     fn apply_fix(&mut self, id: &str, confirmed: bool, dry_run: bool) -> Result<FixReport, String> {

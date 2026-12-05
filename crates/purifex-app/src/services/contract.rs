@@ -51,6 +51,9 @@ pub trait Services {
     ) -> Result<ComparisonReport, String>;
     /// The fixes worth offering now (what the last game justifies).
     fn fixes(&self) -> Result<Vec<Proposal>, String>;
+    /// The same without holding the caller while the devices are read: `None` while they
+    /// are; ask again.
+    fn fixes_when_ready(&mut self) -> Option<Result<Vec<Proposal>, String>>;
     /// Applies a fix; without `confirmed` (or with `dry_run`) it only says what it would do.
     fn apply_fix(&mut self, id: &str, confirmed: bool, dry_run: bool) -> Result<FixReport, String>;
     /// Undoes a change of the history.

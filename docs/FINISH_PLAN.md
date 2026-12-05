@@ -153,3 +153,4 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 - 2026-12-05 · F1.3 hecho: la excepción de `HKCU\Environment` vale solo para el valor `Path`.
 - 2026-12-05 · F1.4 hecho: la frase de Inicio (comprobada con una captura) y el comentario de elevation.rs.
 - 2026-12-05 · F1.5, primera parte: devolver restos, copias del registro y todo a la vez va en un hilo (mientras tanto no empieza otro cambio), y el aviso del PATH al quitarlo también. Falta la lectura de dispositivos de Arreglos y medir con respond.ps1.
+- 2026-12-05 · F1.5, segunda parte: la página Arreglos lee los dispositivos en un hilo. Ninguna prueba de Core con dobles lentos pasa de 50 ms por tick. Falta medir con respond.ps1 en la ventana real.

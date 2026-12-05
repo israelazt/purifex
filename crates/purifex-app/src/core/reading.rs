@@ -209,7 +209,12 @@ impl Core {
 
     fn read_fixes_page(&mut self, errors: &mut Vec<String>) {
         if self.model.fixes.is_none() {
-            self.model.fixes = read(self.services.fixes(), "arreglos", errors);
+            // The devices are read apart: until they come, the page says it is reading.
+            let found = self.services.fixes_when_ready();
+            self.reading_devices = found.is_none();
+            if let Some(found) = found {
+                self.model.fixes = read(found, "arreglos", errors);
+            }
         }
         if self.model.history.is_none() {
             self.model.history = read(self.services.history(), "historial", errors);
@@ -249,6 +254,7 @@ impl Core {
             || self.model.finding.is_some()
             || self.removing.is_some()
             || self.model.restoring.is_some()
+            || (self.reading_devices && self.model.page == Page::Fixes)
             || self.model.preparing.is_some()
     }
 }

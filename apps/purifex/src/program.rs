@@ -59,6 +59,9 @@ fn build_app(window: bool) -> impl purifex_app::Services + 'static {
     App::new(scanner, recorder, archive)
         .with_fixer(fixer)
         .with_offers(offering)
+        .with_device_read(purifex_app::DeviceRead::new(std::sync::Arc::new(
+            SetupApiInventory,
+        )))
         .with_candidates(Candidates::new(Box::new(JsonlCandidates::new())))
         .with_opener(Box::new(BrowserOpener))
         .with_folder_opener(Box::new(ExplorerOpener))

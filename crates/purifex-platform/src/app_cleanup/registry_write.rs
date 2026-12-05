@@ -2,8 +2,9 @@
 //! put one back, delete one value, delete a key with everything under it. Only the
 //! quarantine calls it, always after copying what it is about to remove. It refuses
 //! anything but `HKCU\...` and `HKLM\...` (or their long names) at least two levels deep,
-//! whatever it is told.
+//! whatever it is told; the one exception is the value `Path` of the user's `Environment`.
 
+use purifex_domain::path_list::VALUE;
 use windows::core::HSTRING;
 use windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_SUCCESS, LPARAM,
@@ -78,8 +79,10 @@ impl RawValue {
     }
 }
 
-/// `HKCU\Software\X` as the root handle and the path below it.
-fn split(path: &str) -> Result<(HKEY, &str), RegError> {
+/// `HKCU\Software\X` as the root handle and the path below it. `value` is the value that is
+/// meant, if one is: the environment of the person is one level deep and only its `PATH`
+/// is edited.
+fn split<'a>(path: &'a str, value: Option<&str>) -> Result<(HKEY, &'a str), RegError> {
     let (hive, sub) = path.split_once('\\').ok_or(RegError::Refused)?;
     let root = match hive {
         // The long names are how an app's own entry and the registry editor write them.
@@ -88,8 +91,9 @@ fn split(path: &str) -> Result<(HKEY, &str), RegError> {
         _ => return Err(RegError::Refused),
     };
     let parts: Vec<&str> = sub.split('\\').collect();
-    // The environment of the person is one level deep: its `PATH` is edited.
-    let environment = sub.eq_ignore_ascii_case("Environment") && root == HKEY_CURRENT_USER;
+    let environment = root == HKEY_CURRENT_USER
+        && sub.eq_ignore_ascii_case("Environment")
+        && value.is_some_and(|name| name.eq_ignore_ascii_case(VALUE));
     if (parts.len() < 2 && !environment)
         || parts
             .iter()
@@ -105,9 +109,10 @@ struct Open(HKEY);
 impl Open {
     fn new(
         path: &str,
+        value: &str,
         access: windows::Win32::System::Registry::REG_SAM_FLAGS,
     ) -> Result<Open, RegError> {
-        let (root, sub) = split(path)?;
+        let (root, sub) = split(path, Some(value))?;
         let mut handle = HKEY::default();
         // SAFETY: `handle` is a live local and `sub` outlives the call.
         let code = unsafe {
@@ -134,7 +139,7 @@ impl Drop for Open {
 
 /// Reads a value with its type and bytes.
 pub fn read_value_raw(key: &str, name: &str) -> Result<RawValue, RegError> {
-    let open = Open::new(key, KEY_READ)?;
+    let open = Open::new(key, name, KEY_READ)?;
     let name = HSTRING::from(name);
     let mut kind = REG_VALUE_TYPE(0);
     let mut size = 0u32;
@@ -171,7 +176,7 @@ pub fn set_value_raw(key: &str, name: &str, value: &RawValue) -> Result<(), RegE
     if value.data.len() as u32 > MAX_VALUE_BYTES {
         return Err(RegError::Refused);
     }
-    let (root, sub) = split(key)?;
+    let (root, sub) = split(key, Some(name))?;
     let mut handle = HKEY::default();
     // SAFETY: `handle` is a live local and `sub` outlives the call.
     let code = unsafe {
@@ -204,7 +209,7 @@ pub fn set_value_raw(key: &str, name: &str, value: &RawValue) -> Result<(), RegE
 
 /// Deletes one value of a key. The key and its other values stay.
 pub fn delete_value(key: &str, name: &str) -> Result<(), RegError> {
-    let open = Open::new(key, KEY_SET_VALUE)?;
+    let open = Open::new(key, name, KEY_SET_VALUE)?;
     // SAFETY: `open.0` is a live handle.
     let code = unsafe { RegDeleteValueW(open.0, &HSTRING::from(name)) };
     status(code)
@@ -229,10 +234,7 @@ pub fn announce_environment() {
 
 /// Deletes a key with all its subkeys and values.
 pub fn delete_key_tree(key: &str) -> Result<(), RegError> {
-    let (root, sub) = split(key)?;
-    if !sub.contains(char::from(92)) {
-        return Err(RegError::Refused);
-    }
+    let (root, sub) = split(key, None)?;
     // SAFETY: `root` is a predefined handle and `sub` outlives the call.
     let code = unsafe { RegDeleteTreeW(root, &HSTRING::from(sub)) };
     status(code)
@@ -322,6 +324,27 @@ mod tests {
                 "{key}"
             );
         }
+    }
+
+    #[test]
+    fn of_the_environment_of_the_person_only_the_path_is_reached() {
+        let environment = r"HKCU\Environment";
+        let other = "PurifexTestOtherValue";
+        let text = RawValue::sz("x");
+        assert_eq!(
+            set_value_raw(environment, other, &text),
+            Err(RegError::Refused)
+        );
+        assert_eq!(delete_value(environment, other), Err(RegError::Refused));
+        assert_eq!(read_value_raw(environment, other), Err(RegError::Refused));
+        assert_eq!(delete_key_tree(environment), Err(RegError::Refused));
+        // The `PATH` of the machine is not this exception.
+        assert_eq!(
+            delete_value(r"HKLM\Environment", VALUE),
+            Err(RegError::Refused)
+        );
+        // It is only looked at: the tests never write the real `PATH`.
+        assert_ne!(read_value_raw(environment, VALUE), Err(RegError::Refused));
     }
 
     #[test]

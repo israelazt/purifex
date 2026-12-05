@@ -19,6 +19,7 @@ pub(crate) use tasks::{set_enabled as set_task_enabled, startup_tasks};
 mod launcher;
 mod lnk;
 mod locks;
+mod path_entries;
 mod process_tree;
 mod profiles;
 mod quarantine;

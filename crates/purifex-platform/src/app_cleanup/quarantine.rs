@@ -12,11 +12,12 @@ use std::process::Command;
 use purifex_domain::app_traces::{Trace, TraceKind};
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::cleanup_log::{CleanupEntry, ValueCopy};
+use purifex_domain::path_list::VALUE;
 use purifex_domain::ports::{CleanupStore, ALREADY_GONE};
 
 use super::finder::folder_size;
 
-use super::{registry_write, tasks};
+use super::{path_entries, registry_write, tasks};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -145,6 +146,16 @@ impl CleanupStore for LocalCleanup {
                 tasks::take_out(&trace.location, &file)?;
                 Ok(file)
             }
+            TraceKind::PathEntry => {
+                let entry = trace.value.as_deref().ok_or("falta la carpeta del PATH")?;
+                let file = folder.join("path.json");
+                path_entries::take_out(&trace.location, entry, |raw| {
+                    let copy = ValueCopy::new(&trace.location, VALUE, raw.kind, &raw.data);
+                    fs::write(&file, copy.to_json())
+                        .map_err(|e| format!("no se pudo guardar la copia del PATH: {e}"))
+                })?;
+                Ok(file.to_string_lossy().into_owned())
+            }
             TraceKind::RegistryValue => {
                 let name = trace.value.as_deref().ok_or("falta el nombre del valor")?;
                 let raw = registry_write::read_value_raw(&trace.location, name)
@@ -188,6 +199,11 @@ impl CleanupStore for LocalCleanup {
             }
             TraceKind::RegistryKey => reg(&["import", &entry.kept]),
             TraceKind::Task => tasks::put_back(&entry.trace.location, &entry.kept),
+            // Only the folder goes back: the rest of the list may have changed since.
+            TraceKind::PathEntry => {
+                let folder = entry.trace.value.as_deref();
+                path_entries::put_back(&entry.trace.location, folder.ok_or("falta la carpeta")?)
+            }
             TraceKind::RegistryValue => {
                 let text = fs::read_to_string(&entry.kept)
                     .map_err(|e| format!("no se pudo leer la copia del valor: {e}"))?;

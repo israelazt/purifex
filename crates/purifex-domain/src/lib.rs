@@ -29,6 +29,7 @@ pub mod junk;
 pub mod log;
 pub mod monitor;
 pub mod overview;
+pub mod path_list;
 pub mod ports;
 pub mod prep_step;
 pub mod process_group;

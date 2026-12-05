@@ -22,6 +22,9 @@ pub enum TraceKind {
     RegistryValue,
     /// A scheduled task of Windows, by its path in the Task Scheduler (`\Vendor\Task`).
     Task,
+    /// One folder of the app in a `PATH` of Windows. `Trace.location` is the key of the
+    /// environment and `Trace.value` the folder as written in the list.
+    PathEntry,
 }
 
 /// How the window groups the traces: what the person sees as one kind of thing.
@@ -146,14 +149,19 @@ impl Trace {
 
     /// A key or a value of the registry (not a file or a folder).
     pub fn is_registry(&self) -> bool {
-        matches!(self.kind, TraceKind::RegistryKey | TraceKind::RegistryValue)
+        matches!(
+            self.kind,
+            TraceKind::RegistryKey | TraceKind::RegistryValue | TraceKind::PathEntry
+        )
     }
 
     pub fn group(&self) -> TraceGroup {
         match self.kind {
             TraceKind::Folder | TraceKind::File => TraceGroup::Files,
             TraceKind::Task => TraceGroup::Tasks,
-            TraceKind::RegistryKey | TraceKind::RegistryValue => TraceGroup::Registry,
+            TraceKind::RegistryKey | TraceKind::RegistryValue | TraceKind::PathEntry => {
+                TraceGroup::Registry
+            }
         }
     }
 
@@ -301,8 +309,11 @@ fn judge_inner(
     if let Some(decided) = judge_by_evidence(app, others, seeds, candidate, location) {
         return decided;
     }
-    // A value or a task is the app's only by evidence: a name alone proves nothing.
-    if matches!(candidate.kind, TraceKind::RegistryValue | TraceKind::Task) {
+    // A value, a task or a folder of the PATH is the app's only by evidence.
+    if matches!(
+        candidate.kind,
+        TraceKind::RegistryValue | TraceKind::Task | TraceKind::PathEntry
+    ) {
         return Err(Refusal::NotTheApps);
     }
     judge_by_name(app, others, candidate, location, guess)
@@ -316,6 +327,11 @@ pub fn propose(
     candidates: &[Candidate],
 ) -> Vec<Trace> {
     propose_with(app, others, &seeds_of(app), candidates)
+}
+
+/// A trace that is one thing inside a key, not a whole place.
+fn is_part_of_a_key(kind: TraceKind) -> bool {
+    matches!(kind, TraceKind::RegistryValue | TraceKind::PathEntry)
 }
 
 pub fn propose_with(
@@ -359,12 +375,12 @@ fn propose_inner(
     // Whole places (not single values) that are proposed: what is inside is not listed apart.
     let parents: Vec<String> = traces
         .iter()
-        .filter(|t| t.kind != TraceKind::RegistryValue)
+        .filter(|t| !is_part_of_a_key(t.kind))
         .map(|t| t.location.to_lowercase())
         .collect();
     traces.retain(|t| {
         let l = t.location.to_lowercase();
-        let is_value = t.kind == TraceKind::RegistryValue;
+        let is_value = is_part_of_a_key(t.kind);
         !parents
             .iter()
             .any(|p| l.starts_with(&format!("{p}\\")) || (is_value && *p == l))

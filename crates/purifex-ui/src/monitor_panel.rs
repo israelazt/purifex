@@ -202,6 +202,7 @@ fn places(c: &mut Canvas, log: &InstallLog, bar: Rect) {
             TraceKind::File => "archivo",
             TraceKind::RegistryKey | TraceKind::RegistryValue => "registro",
             TraceKind::Task => "tarea",
+            TraceKind::PathEntry => "PATH",
         };
         let at = bar.y + LOG_H + 4.0 + i as f32 * PLACE_H;
         c.text(bar.x + 46.0, at, kind, theme::mono(11.5, theme::TEXT_3));

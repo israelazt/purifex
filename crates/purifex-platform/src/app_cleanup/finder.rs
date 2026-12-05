@@ -23,6 +23,7 @@ use super::find_registry::{
 use super::find_services::find_services;
 use super::find_shell::find_shell;
 use super::find_typelib::find_typelibs;
+use super::path_entries::find_path_entries;
 use super::profiles::{other_users, OtherUsers};
 use super::tasks::find_tasks;
 use crate::registry::{Key, View};
@@ -200,7 +201,8 @@ fn keys_named(names: &[String]) -> Vec<Candidate> {
 /// menu). Each step waits on something slow (the registry by thousands, a process), and none
 /// needs another: they run side by side.
 fn system_places(seeds: &Seeds) -> Vec<Candidate> {
-    let steps: [fn(&Seeds) -> Vec<Candidate>; 5] = [
+    let steps: [fn(&Seeds) -> Vec<Candidate>; 6] = [
+        find_path_entries,
         find_services,
         find_tasks,
         find_firewall_rules,

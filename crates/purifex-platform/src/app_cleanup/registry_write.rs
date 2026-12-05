@@ -6,12 +6,16 @@
 
 use windows::core::HSTRING;
 use windows::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR,
+    ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_SUCCESS, LPARAM,
+    WIN32_ERROR, WPARAM,
 };
 use windows::Win32::System::Registry::{
     RegCloseKey, RegCreateKeyExW, RegDeleteTreeW, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW,
     RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE,
     KEY_WOW64_64KEY, REG_OPTION_NON_VOLATILE, REG_VALUE_TYPE,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    SendMessageTimeoutW, HWND_BROADCAST, SMTO_ABORTIFHUNG, WM_SETTINGCHANGE,
 };
 
 /// More than this in one value is not touched: it is not a cache entry of an app.
@@ -84,7 +88,9 @@ fn split(path: &str) -> Result<(HKEY, &str), RegError> {
         _ => return Err(RegError::Refused),
     };
     let parts: Vec<&str> = sub.split('\\').collect();
-    if parts.len() < 2
+    // The environment of the person is one level deep: its `PATH` is edited.
+    let environment = sub.eq_ignore_ascii_case("Environment") && root == HKEY_CURRENT_USER;
+    if (parts.len() < 2 && !environment)
         || parts
             .iter()
             .any(|p| p.is_empty() || *p == "." || *p == "..")
@@ -204,9 +210,29 @@ pub fn delete_value(key: &str, name: &str) -> Result<(), RegError> {
     status(code)
 }
 
+/// Tells the open programs that the environment changed, so what they start sees it.
+pub fn announce_environment() {
+    let what = HSTRING::from("Environment");
+    // SAFETY: `what` outlives the call, which waits for each window at most the time given.
+    unsafe {
+        SendMessageTimeoutW(
+            HWND_BROADCAST,
+            WM_SETTINGCHANGE,
+            WPARAM(0),
+            LPARAM(what.as_ptr() as isize),
+            SMTO_ABORTIFHUNG,
+            200,
+            None,
+        );
+    }
+}
+
 /// Deletes a key with all its subkeys and values.
 pub fn delete_key_tree(key: &str) -> Result<(), RegError> {
     let (root, sub) = split(key)?;
+    if !sub.contains(char::from(92)) {
+        return Err(RegError::Refused);
+    }
     // SAFETY: `root` is a predefined handle and `sub` outlives the call.
     let code = unsafe { RegDeleteTreeW(root, &HSTRING::from(sub)) };
     status(code)

@@ -8,6 +8,7 @@ use crate::apps::InstalledApp;
 use crate::reference::path_refers_to;
 use crate::seeds::Seeds;
 
+mod path;
 mod shell;
 mod system;
 
@@ -103,6 +104,7 @@ pub fn judge_by_evidence(
     let lower = location.to_lowercase();
     let (evidence, why) = match candidate.kind {
         TraceKind::RegistryValue => (value_evidence(seeds, &lower, candidate)?, None),
+        TraceKind::PathEntry => path::judge(seeds, location, candidate)?,
         TraceKind::RegistryKey => decide(&KEY_RULES, app, seeds, candidate, &lower)?,
         TraceKind::File => decide(&FILE_RULES, app, seeds, candidate, &lower)?,
         TraceKind::Task => decide(&TASK_RULES, app, seeds, candidate, &lower)?,
@@ -117,10 +119,12 @@ pub fn judge_by_evidence(
         bytes: candidate.bytes,
         why: why.unwrap_or_else(|| why_of(evidence).to_string()),
         user_data: candidate.kind == TraceKind::File && lower.contains(r"\appdata\"),
-        value: candidate
-            .value
-            .clone()
-            .filter(|_| candidate.kind == TraceKind::RegistryValue),
+        value: candidate.value.clone().filter(|_| {
+            matches!(
+                candidate.kind,
+                TraceKind::RegistryValue | TraceKind::PathEntry
+            )
+        }),
         evidence,
     }))
 }

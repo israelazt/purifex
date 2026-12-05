@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use purifex_domain::app_traces::{propose_guessing, propose_with, Candidate, Trace};
+use purifex_domain::app_traces::{propose_guessing, propose_with, Candidate, Trace, TraceKind};
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::cleanup_log::CleanReport;
 use purifex_domain::ports::{Found, TraceFinder};
@@ -38,11 +38,16 @@ pub(super) fn judge(
 /// After a forced removal: marks what only goes if the person says so, and returns its keys.
 fn set_apart(proposed: &mut [Trace]) -> Vec<String> {
     let mut apart = Vec::new();
-    for trace in proposed {
+    for trace in proposed.iter_mut() {
         if let Some(why) = worth_a_look(trace) {
             trace.why = format!("{}. Revísala antes: {why}", trace.why);
             apart.push(trace.key());
         }
+    }
+    // What the PATH says of a folder that stays is not taken either.
+    if !apart.is_empty() {
+        let in_path = proposed.iter().filter(|t| t.kind == TraceKind::PathEntry);
+        apart.extend(in_path.map(Trace::key));
     }
     apart
 }

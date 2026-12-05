@@ -116,6 +116,10 @@ impl Core {
     }
 
     fn start_removing_app(&mut self, id: &str, forced: bool) {
+        if self.batch_running() {
+            self.model.message = Some("Hay una desinstalación en lote en marcha.".into());
+            return;
+        }
         let Some(app) = self
             .model
             .apps
@@ -166,6 +170,10 @@ impl Core {
             }
             UninstallPolled::Done(Ok(started)) => {
                 self.model.preparing = None;
+                if self.batch_preparing.take().is_some() {
+                    self.batch_uninstaller_started(*started);
+                    return true;
+                }
                 match started.running {
                     Some(_) => self.uninstaller_started(&started),
                     None => self.forced_out(&started),
@@ -173,11 +181,17 @@ impl Core {
                 true
             }
             UninstallPolled::Done(Err(error)) => {
+                if self.batch_preparing.take().is_some() {
+                    self.model.preparing = None;
+                    self.batch_failed(error);
+                    return true;
+                }
                 (self.model.preparing, self.model.wizard) = (None, None);
                 self.model.error = Some(error);
                 true
             }
             UninstallPolled::Idle => {
+                self.batch_preparing = None;
                 self.model.preparing = None;
                 true
             }

@@ -3,12 +3,13 @@
 //! take a minute) and finish (keeps what was seen, copies the registration and starts the
 //! uninstaller, in that order).
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Instant;
 
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::ports::{RestorePoints, SeedProbe};
 use purifex_domain::prep_step::PrepStep;
-use purifex_domain::safeguard::{RestorePointOutcome, Started};
+use purifex_domain::safeguard::{PointsTaken, RestorePointOutcome, Started};
 
 use super::{find, Cleaning};
 
@@ -17,8 +18,7 @@ pub struct UninstallJob {
     app: InstalledApp,
     probe: Option<Arc<dyn SeedProbe>>,
     points: Option<Arc<dyn RestorePoints>>,
-    /// The one already taken for a batch.
-    batch_point: Option<RestorePointOutcome>,
+    shared: Arc<SharedPoint>,
     /// Without its uninstaller: its entry goes to the quarantine instead.
     forced: bool,
 }
@@ -40,12 +40,7 @@ impl UninstallJob {
         }
         step(PrepStep::Registry);
         // The way back for the whole system goes before the uninstaller does anything.
-        let restore_point = self.batch_point.take().unwrap_or_else(|| {
-            asked(
-                self.points.as_deref(),
-                &format!("Purifex: antes de desinstalar {}", self.app.name),
-            )
-        });
+        let restore_point = self.shared.for_app(self.points.as_deref(), &self.app);
         step(PrepStep::RestorePoint);
         Prepared {
             app: self.app,
@@ -55,14 +50,46 @@ impl UninstallJob {
     }
 }
 
-/// Asks Windows for a restore point and says what it answered.
-pub(super) fn asked(points: Option<&dyn RestorePoints>, why: &str) -> RestorePointOutcome {
-    match points {
-        None => RestorePointOutcome::NotAsked,
-        Some(points) => match points.create(why) {
-            Ok(()) => RestorePointOutcome::Requested,
+/// The restore point the uninstalls of this run share.
+pub(super) struct SharedPoint {
+    since: Instant,
+    taken: Mutex<PointsTaken>,
+}
+
+impl Default for SharedPoint {
+    fn default() -> Self {
+        Self {
+            since: Instant::now(),
+            taken: Mutex::default(),
+        }
+    }
+}
+
+impl SharedPoint {
+    /// Asks Windows for a point before `app` is uninstalled, unless one already covers it.
+    /// One that could not be made covers nothing: the next uninstall tries again.
+    fn for_app(
+        &self,
+        points: Option<&dyn RestorePoints>,
+        app: &InstalledApp,
+    ) -> RestorePointOutcome {
+        let Some(points) = points else {
+            return RestorePointOutcome::NotAsked;
+        };
+        let mut taken = self.taken.lock().unwrap_or_else(PoisonError::into_inner);
+        let now = self.since.elapsed();
+        if taken.covers(&app.id, now) {
+            taken.used_by(&app.id);
+            return RestorePointOutcome::AlreadyTaken;
+        }
+        match points.create(&format!("Purifex: antes de desinstalar {}", app.name)) {
+            Ok(()) => {
+                taken.taken(now);
+                taken.used_by(&app.id);
+                RestorePointOutcome::Requested
+            }
             Err(refused) => RestorePointOutcome::Unavailable(refused),
-        },
+        }
     }
 }
 
@@ -96,7 +123,7 @@ impl Cleaning {
             app,
             probe: self.probe.clone(),
             points: self.restore_points.clone(),
-            batch_point: self.batch_point.clone(),
+            shared: self.shared_point.clone(),
             forced,
         }
     }

@@ -16,7 +16,6 @@ use purifex_domain::date::Date;
 use purifex_domain::ports::{
     Backups, CleanupStore, Clock, Processes, RestorePoints, SeedProbe, TraceFinder, Uninstaller,
 };
-use purifex_domain::safeguard::RestorePointOutcome;
 use purifex_domain::scan_mode::ScanMode;
 
 mod backing_up;
@@ -48,8 +47,7 @@ pub struct Cleaning {
     backups: Option<Box<dyn Backups>>,
     processes: Option<Box<dyn Processes>>,
     mode: ScanMode,
-    /// While a batch runs: the restore point taken once for all of it.
-    batch_point: Option<RestorePointOutcome>,
+    shared_point: Arc<uninstalling::SharedPoint>,
     /// The logs of installations: what they name for the app is evidence.
     logs: Option<Box<dyn purifex_domain::ports::InstallLogs>>,
     junk: Option<Box<dyn purifex_domain::ports::JunkFinder>>,
@@ -92,7 +90,7 @@ impl Cleaning {
             backups: None,
             processes: None,
             mode: ScanMode::default(),
-            batch_point: None,
+            shared_point: Arc::default(),
             logs: None,
             junk: None,
         }
@@ -117,21 +115,6 @@ impl Cleaning {
     pub fn with_restore_points(mut self, points: Box<dyn RestorePoints>) -> Self {
         self.restore_points = Some(Arc::from(points));
         self
-    }
-
-    /// One restore point for a batch of `count` apps, taken now; the uninstallers that follow
-    /// do not ask again until `end_batch`. Returns what Windows said.
-    pub fn begin_batch(&mut self, count: usize) -> RestorePointOutcome {
-        let outcome = uninstalling::asked(
-            self.restore_points.as_deref(),
-            &format!("Purifex: antes de desinstalar {count} apps"),
-        );
-        self.batch_point = Some(outcome.clone());
-        outcome
-    }
-
-    pub fn end_batch(&mut self) {
-        self.batch_point = None;
     }
 
     /// The day is written on each removal, so the quarantine can let go of old ones.
@@ -246,6 +229,7 @@ impl Cleaning {
 
 #[cfg(test)]
 mod tests {
+    use purifex_domain::safeguard::RestorePointOutcome;
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -397,26 +381,27 @@ mod tests {
     }
 
     #[test]
-    fn a_batch_asks_for_one_restore_point_and_each_uninstaller_reuses_it() {
+    fn several_apps_and_a_retry_ask_windows_for_one_restore_point() {
         use crate::testing::FakeRestorePoints;
         let (c, _) = cleaning(vec![]);
         let points = FakeRestorePoints::default();
         let mut c = c.with_restore_points(Box::new(points.clone()));
-        let apps = vec![app("Discord", "Discord Inc."), app("Git", "Git Inc.")];
-        assert_eq!(c.begin_batch(2), RestorePointOutcome::Requested);
-        for name in ["Discord", "Git"] {
-            let started = c.uninstall(&apps, name).unwrap();
-            assert_eq!(started.restore_point, RestorePointOutcome::Requested);
-        }
-        assert_eq!(points.asked.lock().unwrap().len(), 1, "asked once for both");
+        let apps = vec![
+            app("Discord", "Discord Inc."),
+            app("Git", "Git Inc."),
+            app("Obs", "Obs Inc."),
+        ];
+        let outcomes: Vec<_> = ["Discord", "Git", "Obs", "Git"]
+            .map(|name| c.uninstall(&apps, name).unwrap().restore_point)
+            .into();
+        assert_eq!(outcomes[0], RestorePointOutcome::Requested);
+        assert!(outcomes[1..]
+            .iter()
+            .all(|o| *o == RestorePointOutcome::AlreadyTaken));
         assert_eq!(
-            points.asked.lock().unwrap()[0],
-            "Purifex: antes de desinstalar 2 apps"
+            *points.asked.lock().unwrap(),
+            ["Purifex: antes de desinstalar Discord"]
         );
-        // After the batch each uninstaller asks for its own again.
-        c.end_batch();
-        c.uninstall(&apps, "Git").unwrap();
-        assert_eq!(points.asked.lock().unwrap().len(), 2);
     }
 
     #[test]

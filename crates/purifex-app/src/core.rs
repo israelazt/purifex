@@ -35,6 +35,8 @@ pub struct Core {
     refreshing_apps: bool,
     /// The uninstall started here: when its app disappears it has finished.
     watching: Option<watching::Watch>,
+    /// The app of the batch whose uninstall is being prepared, by id.
+    batch_preparing: Option<String>,
     /// What had been in the quarantine for seven days was already let go this time.
     expired_checked: bool,
     /// The traces still to move to the quarantine, a slice at a time.
@@ -57,6 +59,7 @@ impl Core {
             pending: true,
             refreshing_apps: false,
             watching: None,
+            batch_preparing: None,
             quit: false,
             expired_checked: false,
             removing: None,
@@ -2681,6 +2684,7 @@ mod tests {
         assert_eq!(c.model().confirm, Some(Confirm::UninstallMarked));
         c.apply(Action::Confirm);
         assert!(c.model().marked.is_empty());
+        prepared(&mut c);
         assert_eq!(log.borrow().launched, ["Alpha"], "one at a time");
         assert_eq!(
             c.model().batch.as_ref().unwrap().current.as_deref(),
@@ -2718,6 +2722,7 @@ mod tests {
         }
         c.apply(Action::AskUninstallMarked);
         c.apply(Action::Confirm);
+        prepared(&mut c);
         c.apply(Action::StopWaiting);
         assert_eq!(log.borrow().launched, ["Alpha"], "nothing else was started");
         let batch = c.model().batch.as_ref().unwrap();
@@ -2728,6 +2733,23 @@ mod tests {
             said.contains("2 sin empezar") && said.contains("1 sigue instalada"),
             "{said}"
         );
+    }
+
+    #[test]
+    fn giving_up_a_batch_while_it_prepares_starts_no_uninstaller() {
+        let (mut c, _installed, log) = batch_core();
+        for id in ["HKLM64:Alpha", "HKLM64:Beta"] {
+            c.apply(Action::ToggleMark(id.into()));
+        }
+        c.apply(Action::AskUninstallMarked);
+        c.apply(Action::Confirm);
+        assert!(c.model().preparing.is_some(), "off the window's thread");
+        c.apply(Action::StopWaiting);
+        settle(&mut c);
+        assert!(log.borrow().launched.is_empty());
+        assert!(c.model().preparing.is_none() && !c.batch_running());
+        let said = c.model().message.as_deref().unwrap();
+        assert!(said.contains("2 sin empezar"), "{said}");
     }
 
     #[test]
@@ -2751,10 +2773,12 @@ mod tests {
         }
         c.apply(Action::AskUninstallMarked);
         c.apply(Action::Confirm);
+        prepared(&mut c);
         let long_ago = Instant::now() - WATCH_FOR - Duration::from_secs(1);
         let watch = c.watching.as_mut().unwrap();
         (watch.looked, watch.started) = (long_ago, long_ago);
         assert!(c.tick());
+        prepared(&mut c);
         assert_eq!(
             log.borrow().launched,
             ["Alpha", "Beta"],

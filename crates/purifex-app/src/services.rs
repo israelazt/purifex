@@ -312,14 +312,6 @@ where
         self.cleaning.clean_junk(kinds)
     }
 
-    fn begin_batch(&mut self, count: usize) -> purifex_domain::safeguard::RestorePointOutcome {
-        self.cleaning.begin_batch(count)
-    }
-
-    fn end_batch(&mut self) {
-        self.cleaning.end_batch();
-    }
-
     fn uninstall_app(&mut self, query: &str) -> Result<Started, String> {
         let apps = self.apps()?;
         self.cleaning.uninstall(&apps, query)
@@ -335,6 +327,10 @@ where
 
     fn poll_uninstall(&mut self) -> UninstallPolled {
         self.polled_uninstall()
+    }
+
+    fn cancel_uninstall(&mut self) {
+        self.uninstall_prep.cancel();
     }
 
     fn clean_app(

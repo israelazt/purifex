@@ -55,6 +55,11 @@ impl UninstallPrep {
         Ok(())
     }
 
+    /// Stops listening to the preparation going on: what it was making is not used.
+    pub fn cancel(&mut self) {
+        self.running = None;
+    }
+
     /// What has happened since the last poll. It never waits.
     pub fn poll(&mut self) -> Polled {
         let Some(running) = self.running.as_mut() else {

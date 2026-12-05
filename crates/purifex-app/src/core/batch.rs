@@ -1,10 +1,10 @@
 //! Uninstalling several apps one after the other: what is checked in the list, the queue, and
-//! the summary. Each uninstaller is started and waited for like a single one (same copy of its
-//! registration); the restore point is asked for once, before the first.
+//! the summary. Each uninstaller is prepared, started and waited for like a single one, off the
+//! window's thread; they share a restore point.
 
 use purifex_domain::batch::{Batch, BatchEntry, BatchResult};
 use purifex_domain::safeguard::Started;
-use purifex_domain::view::Confirm;
+use purifex_domain::view::{Confirm, Preparing};
 
 use super::watching::Watch;
 use super::Core;
@@ -58,21 +58,20 @@ impl Core {
         }
     }
 
-    /// After the person confirmed: one restore point for all, and the first uninstaller starts.
+    /// After the person confirmed: the first app of the queue is prepared.
     pub(super) fn batch_started(&mut self) {
         let ids = self.marked_ids();
         if ids.is_empty() || self.batch_running() {
             return;
         }
-        let safeguard = self.services.begin_batch(ids.len()).to_text();
         self.model.marked.clear();
-        self.model.batch = Some(Batch::new(ids, safeguard));
+        self.model.batch = Some(Batch::new(ids, None));
         (self.model.traces, self.model.traces_open) = (None, false);
         self.start_next();
     }
 
-    /// Starts the uninstaller of the next app of the queue; one that cannot be started is noted
-    /// and the next one is tried. When none is left the batch ends.
+    /// Starts preparing the next app of the queue; one that cannot be is noted and the next
+    /// one is tried. When none is left the batch ends.
     fn start_next(&mut self) {
         loop {
             let Some(batch) = self.model.batch.as_mut() else {
@@ -82,18 +81,17 @@ impl Core {
                 return self.batch_ended();
             }
             let id = batch.queue.remove(0);
-            match self.services.uninstall_app(&id) {
-                Ok(started) => {
-                    let Started { app, running, .. } = started;
+            match self.prepare_listed(&id) {
+                Ok(name) => {
                     if let Some(batch) = self.model.batch.as_mut() {
-                        batch.current = Some(app.name.clone());
+                        batch.current = Some(name.clone());
                     }
-                    self.model.message = Some(format!(
-                        "Se abrió el desinstalador de {}. Cuando termine sigue la siguiente app.",
-                        app.name
-                    ));
-                    self.model.waiting = true;
-                    self.watching = Some(Watch::new(app, running));
+                    self.model.preparing = Some(Preparing {
+                        app: name,
+                        done: Vec::new(),
+                        forced: false,
+                    });
+                    self.batch_preparing = Some(id);
                     self.pending = true;
                     return;
                 }
@@ -103,6 +101,35 @@ impl Core {
                 }
             }
         }
+    }
+
+    /// Starts preparing the listed app of this id; returns its name.
+    fn prepare_listed(&mut self, id: &str) -> Result<String, String> {
+        let app = self.model.apps.iter().flatten().find(|a| a.id == id);
+        let app = app.cloned().ok_or("esa app ya no está en la lista")?;
+        self.services.start_uninstall(&app)?;
+        Ok(app.name)
+    }
+
+    /// The uninstaller of the app of the batch is open: it is waited for.
+    pub(super) fn batch_uninstaller_started(&mut self, started: Started) {
+        let said = started.restore_point.to_text();
+        let Started { app, running, .. } = started;
+        if let Some(batch) = self.model.batch.as_mut() {
+            batch.safeguard = batch.safeguard.take().or(said);
+        }
+        self.model.message = Some(format!(
+            "Se abrió el desinstalador de {}. Cuando termine sigue la siguiente app.",
+            app.name
+        ));
+        self.model.waiting = true;
+        self.watching = Some(Watch::new(app, running));
+        self.pending = true;
+    }
+
+    /// The app of the batch could not be prepared or started: noted, and on to the next.
+    pub(super) fn batch_failed(&mut self, why: String) {
+        self.batch_step(BatchResult::Failed(why));
     }
 
     /// The name of an app of the list by its id (the id itself if it is not there).
@@ -133,15 +160,24 @@ impl Core {
 
     /// The person does not want to wait any more: what runs is left alone and no other starts.
     pub(super) fn batch_cancelled(&mut self) {
+        let preparing = self.batch_preparing.take();
         if let Some(batch) = self.model.batch.as_mut() {
             batch.cancelled = true;
+            if let Some(id) = &preparing {
+                // Its uninstaller was never started: it is one more that did not begin.
+                batch.current = None;
+                batch.queue.insert(0, id.clone());
+            }
+        }
+        if preparing.is_some() {
+            self.services.cancel_uninstall();
+            self.model.preparing = None;
         }
         self.batch_step(BatchResult::StillInstalled);
     }
 
     /// The queue is empty: the summary is shown and the apps are read again.
     fn batch_ended(&mut self) {
-        self.services.end_batch();
         self.watching = None;
         self.model.waiting = false;
         if let Some(batch) = &self.model.batch {

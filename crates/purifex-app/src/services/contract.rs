@@ -98,11 +98,6 @@ pub trait Services {
     fn open_website(&mut self, url: &str) -> Result<(), String>;
     /// Today's day, by the clock of the program.
     fn today(&self) -> purifex_domain::date::Date;
-    /// Asks Windows for one restore point for a batch of `count` apps: the uninstallers that
-    /// follow, until `end_batch`, do not ask again.
-    fn begin_batch(&mut self, count: usize) -> purifex_domain::safeguard::RestorePointOutcome;
-    /// The batch is over: each uninstaller asks for its own restore point again.
-    fn end_batch(&mut self);
     /// Starts the uninstaller of an app (by name or id), after asking Windows for a restore point.
     fn uninstall_app(&mut self, query: &str) -> Result<Started, String>;
     /// Whether the uninstaller of a listed app can be started, before asking to uninstall.
@@ -112,6 +107,8 @@ pub trait Services {
     fn start_uninstall(&mut self, app: &InstalledApp) -> Result<(), String>;
     /// What the preparation has done; it never waits for it.
     fn poll_uninstall(&mut self) -> UninstallPolled;
+    /// Gives up the preparation going on: its uninstaller is not started.
+    fn cancel_uninstall(&mut self);
     /// The traces of an app; with `confirmed` (and the app already uninstalled) it
     /// removes them to the quarantine, without it only says which.
     fn clean_app(

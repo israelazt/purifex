@@ -5,9 +5,9 @@
 
 ## Qué se te pide
 
-1. Revisar los commits hechos tras `DIAGNOSIS.md` (`ad7227a..HEAD`), sobre todo lo que borra,
+1. Revisar los commits hechos tras `DIAGNOSIS.md` (`67506eb..HEAD`), sobre todo lo que borra,
    escribe en el registro o lanza programas.
-2. Revisar el **arreglo de los dos adaptadores Bluetooth** (`b826ac3`): ¿es seguro ofrecerlo así?
+2. Revisar el **arreglo de los dos adaptadores Bluetooth** (`9800588`): ¿es seguro ofrecerlo así?
 3. Diseñar las **recomendaciones por MCP** y decir en qué orden hacerlas.
 4. Entregar `docs/REVIEW.md`: hallazgos por gravedad, tareas atómicas con su «hecho cuando», qué
    entra en la 0.1.1 y un plan del MCP. **No cambies código.**
@@ -32,13 +32,13 @@
 
 | Commit | Qué | Dónde mirar con lupa |
 |---|---|---|
-| `9aa13ec` | Un punto de restauración cada 30 min; lote fuera del hilo | `cleaning/uninstalling.rs`, `core/batch.rs`: cancelar mientras prepara |
-| `83c4309` | La cabecera ya no dice «Solo lectura» | Que no prometa de más |
-| `2aa75f6` | Forzar deja desmarcada la carpeta grande o del perfil | `worth_a_look.rs`: `AppData` queda fuera de «perfil». `was_forced` lo deduce del texto guardado en el historial |
-| `a5419ec` | Entradas del `PATH` como restos | `path_entries.rs`, `registry_write.rs` (admite `HKCU\Environment`, de un nivel) y el aviso `WM_SETTINGCHANGE` desde el hilo de la ventana |
-| `d37cd24` | Reinicio como administrador sin consola | |
-| `fa204c0` | Desinstaladores sin `cmd`; los de `HKCU` sin elevar | `launcher.rs`, `uninstall_command::split`, `as_the_person.rs` (**nunca ejecutado**: su test es `#[ignore]` y pide administrador). Un nombre sin ruta que no se encuentra vuelve a pasar por `cmd` |
-| `f5d7b37`, `5e801e7` | La cuarentena avisa antes; leerla no borra; en la ventana borra aparte | `quarantine.rs` (`discard`, carpeta `discarded`): el historial dice «borrado» antes de que termine |
+| `1b5b6c1` | Un punto de restauración cada 30 min; lote fuera del hilo | `cleaning/uninstalling.rs`, `core/batch.rs`: cancelar mientras prepara |
+| `44b9057` | La cabecera ya no dice «Solo lectura» | Que no prometa de más |
+| `32855c9` | Forzar deja desmarcada la carpeta grande o del perfil | `worth_a_look.rs`: `AppData` queda fuera de «perfil». `was_forced` lo deduce del texto guardado en el historial |
+| `c4bb0fc` | Entradas del `PATH` como restos | `path_entries.rs`, `registry_write.rs` (admite `HKCU\Environment`, de un nivel) y el aviso `WM_SETTINGCHANGE` desde el hilo de la ventana |
+| `5794786` | Reinicio como administrador sin consola | |
+| `12f96d5` | Desinstaladores sin `cmd`; los de `HKCU` sin elevar | `launcher.rs`, `uninstall_command::split`, `as_the_person.rs` (**nunca ejecutado**: su test es `#[ignore]` y pide administrador). Un nombre sin ruta que no se encuentra vuelve a pasar por `cmd` |
+| `6f2d981`, `419fe6e` | La cuarentena avisa antes; leerla no borra; en la ventana borra aparte | `quarantine.rs` (`discard`, carpeta `discarded`): el historial dice «borrado» antes de que termine |
 
 Pendiente de `DIAGNOSIS.md`: devolver restos sigue en el hilo de la ventana (P2.3), CPU con el
 indicador girando (P2.4), cerrar en menos de 10 s (P2.5), auxiliar elevado (P2.7, solo plan).

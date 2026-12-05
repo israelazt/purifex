@@ -121,18 +121,18 @@ con el caso es el del autor. Ver la tarea B5.
 
 ### Revisado y bien
 
-- `fa204c0`: separar programa y argumentos quita el riesgo de encadenar órdenes; `cmd` solo para
+- `12f96d5`: separar programa y argumentos quita el riesgo de encadenar órdenes; `cmd` solo para
   `.bat`/`.cmd` y para un nombre que no se encuentra, y ahí se siguen rechazando `& | < > ^ %`.
   El caso de App B (`powershell -c "& …"`) llega entero a PowerShell, como en Windows.
-- `9aa13ec`: el cerrojo se mantiene mientras Windows crea el punto, así que una desinstalación
+- `1b5b6c1`: el cerrojo se mantiene mientras Windows crea el punto, así que una desinstalación
   que empieza a la vez espera y reutiliza ese punto. Cancelar en el lote mientras se prepara no
   lanza nada: el desinstalador se arranca al recoger el resultado, en el hilo de la ventana, y
   tras cancelar nadie lo recoge.
-- `a5419ec`: la carpeta de la app (`usable_folder`) descarta las amplias (`Windows`,
+- `c4bb0fc`: la carpeta de la app (`usable_folder`) descarta las amplias (`Windows`,
   `Program Files`, `Users\x`, nombres genéricos), así que no se puede proponer `System32`. Se
   guarda la lista entera con su tipo y solo se quita esa carpeta.
-- `d37cd24`: el reinicio abre `purifexw.exe` si está al lado.
-- `f5d7b37`/`5e801e7`: leer ya no borra; mover a `discarded` es un renombrado en el mismo volumen;
+- `5794786`: el reinicio abre `purifexw.exe` si está al lado.
+- `6f2d981`/`419fe6e`: leer ya no borra; mover a `discarded` es un renombrado en el mismo volumen;
   `remove_dir_all` no sigue enlaces.
 - Bluetooth: `apply` solo acepta un id que esté en las propuestas calculadas con los dispositivos
   del momento, así que un id inventado no apaga cualquier dispositivo. Solo se ven los

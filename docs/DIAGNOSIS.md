@@ -9,7 +9,7 @@
   la ventana).
 - La desinstalación de «Fex Sonda Vecina» la **pulsó el autor**: no es un fallo de selección
   (M.0b queda descartado como causa).
-- Permitió compilar: `tools/check.ps1` en verde sobre `e3283f7` (804 tests, 0 fallos).
+- Permitió compilar: `tools/check.ps1` en verde sobre `3cf3612` (804 tests, 0 fallos).
 
 ## 1. Rendimiento: por qué se arrastra Windows al desinstalar
 

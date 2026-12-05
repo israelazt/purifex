@@ -142,3 +142,4 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 ## Registro
 
 - 2026-12-04 · Plan escrito (Opus).
+- 2026-12-04 · F4.1 hecho: los documentos usan alias (App A–E) en vez de las apps del autor, también en el historial subido.

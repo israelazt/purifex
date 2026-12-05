@@ -7,50 +7,57 @@ use purifex_domain::app_traces::{Evidence, Trace, TraceKind};
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::safeguard::Started;
 
-use super::{find, Cleaning};
+use super::{find, Cleaning, UninstallJob};
 
 impl Cleaning {
-    /// Forces the removal of an installed app. Protected apps are refused, and so is one that
-    /// has no entry of its own to take out (an app of the Store).
+    /// The quick part of a forced removal: which app and whether it can be forced. Protected
+    /// apps are refused, and so is one that has no entry of its own to take out (an app of the
+    /// Store). The slow part and the removal are those of `UninstallJob` and `finish_uninstall`.
+    pub fn prepare_force(
+        &self,
+        apps: &[InstalledApp],
+        query: &str,
+    ) -> Result<UninstallJob, String> {
+        let app = find(apps, query)?.clone();
+        if let Some(why) = app.protection() {
+            return Err(format!("{} no se quita desde aquí: {why}", app.name));
+        }
+        if app.registry_key().is_none() {
+            return Err(format!(
+                "{} no tiene entrada propia en el registro: usa su desinstalador",
+                app.name
+            ));
+        }
+        Ok(self.job(app, true))
+    }
+
+    /// Forces the removal of an installed app, all at once.
     pub fn force_uninstall(
         &mut self,
         apps: &[InstalledApp],
         query: &str,
     ) -> Result<Started, String> {
-        let mut app = find(apps, query)?.clone();
-        if let Some(why) = app.protection() {
-            return Err(format!("{} no se quita desde aquí: {why}", app.name));
-        }
-        let Some(key) = app.registry_key() else {
-            return Err(format!(
-                "{} no tiene entrada propia en el registro: usa su desinstalador",
-                app.name
-            ));
-        };
-        // Observed and remembered first, as for a normal uninstall: once its entry is gone
-        // the system forgets the app, and what it left must still be looked for.
-        if let Some(probe) = &self.probe {
-            app.observed = probe.observe(&app);
-        }
-        self.store()?.remember(&app)?;
-        let restore_point = self.restore_point_for(&app);
-        let registry_copy = self.registry_copy_of(&app);
+        let job = self.prepare_force(apps, query)?;
+        let prepared = job.run(&|_| {});
+        self.finish_uninstall(prepared)
+    }
+
+    /// Takes the entry of the app out of `Uninstall`, into the quarantine.
+    pub(super) fn remove_entry(&mut self, app: &InstalledApp) -> Result<(), String> {
+        let location = app
+            .registry_key()
+            .ok_or("esta app no tiene entrada propia")?;
         let entry = Trace {
             kind: TraceKind::RegistryKey,
-            location: key,
+            location,
             why: "la entrada con la que la app se registró en Windows".into(),
             evidence: Evidence::RegisteredInstall,
             ..Default::default()
         };
         let done = self.remove_all(&app.name, std::slice::from_ref(&entry))?;
-        if let Some((_, why)) = done.failed.into_iter().next() {
-            return Err(format!("no se pudo quitar su entrada del registro: {why}"));
+        match done.failed.into_iter().next() {
+            Some((_, why)) => Err(format!("no se pudo quitar su entrada del registro: {why}")),
+            None => Ok(()),
         }
-        Ok(Started {
-            app,
-            running: None,
-            restore_point,
-            registry_copy,
-        })
     }
 }

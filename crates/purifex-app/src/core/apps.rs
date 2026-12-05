@@ -44,22 +44,16 @@ impl Core {
         Some(gone.name)
     }
 
-    /// Forces the removal of an app after the person confirmed: no uninstaller runs, its entry
-    /// goes to the quarantine, and what it left is looked for and shown.
-    pub(super) fn force_uninstalled(&mut self, id: &str) {
-        match self.services.force_uninstall(id) {
-            Ok(started) => {
-                let name = started.app.name.clone();
-                self.model.apps = None;
-                self.model.app_selected = None;
-                self.find_traces(name.clone());
-                self.model.message = Some(format!(
-                    "Se quitó {name} sin su desinstalador. Estos son los restos que dejó. {}",
-                    started.safeguards_text()
-                ));
-            }
-            Err(error) => self.model.error = Some(error),
-        }
+    /// The entry of an app forced out is in the quarantine: what it left is looked for.
+    pub(super) fn forced_out(&mut self, started: &purifex_domain::safeguard::Started) {
+        let name = started.app.name.clone();
+        self.model.apps = None;
+        self.model.app_selected = None;
+        self.find_traces(name.clone());
+        self.model.message = Some(format!(
+            "Se quitó {name} sin su desinstalador. Estos son los restos que dejó. {}",
+            started.safeguards_text()
+        ));
     }
 
     /// Moves to the quarantine the traces of an app that are checked and can be removed.

@@ -110,6 +110,11 @@ impl Core {
         if done.removed.is_empty() {
             return self.nothing_removed(name, done, failure);
         }
+        let listed = self.model.traces.as_ref().map(|r| r.listed().len());
+        // With every trace listed gone, there is nothing left to offer a search for.
+        if listed == Some(done.removed.len()) {
+            self.model.uninstalled = None;
+        }
         (self.model.traces_open, self.model.unchecked) = (false, Vec::new());
         self.removal_said(
             name,

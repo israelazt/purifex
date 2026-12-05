@@ -26,6 +26,13 @@ impl<I, C, S, C2, F, A> App<I, C, S, C2, F, A> {
         self.uninstall_prep.start(job)
     }
 
+    pub(super) fn prepare_forced(&mut self, app: &InstalledApp) -> Result<(), String> {
+        let job = self
+            .cleaning
+            .prepare_force(std::slice::from_ref(app), &app.id)?;
+        self.uninstall_prep.start(job)
+    }
+
     pub(super) fn polled_uninstall(&mut self) -> UninstallPolled {
         use crate::uninstall_prep::Polled as Prep;
         match self.uninstall_prep.poll() {

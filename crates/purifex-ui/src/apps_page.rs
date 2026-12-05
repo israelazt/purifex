@@ -77,7 +77,7 @@ fn cleanup_panel(c: &mut Canvas, m: &Model, name: &str, area: Rect, y: f32) -> f
     c.paragraph(
         rect.x + 46.0,
         rect.y + 40.0,
-        rect.w - 520.0,
+        rect.w - 640.0,
         &traces_summary(m, report),
         theme::mono(12.0, theme::TEXT_2),
         Some(2),
@@ -141,8 +141,18 @@ fn cleanup_buttons(
         false,
         (!busy).then(|| Action::FindTraces(name.to_string())),
     );
+    let close_w = button_width(c, "Cerrar");
+    let close = Rect::new(x - 12.0 - close_w, rect.y + 20.0, close_w, 44.0);
+    button(
+        c,
+        close,
+        "Cerrar",
+        "x",
+        false,
+        (!busy).then_some(Action::DismissLeftovers),
+    );
     if report.is_some_and(|r| !r.proposed.is_empty()) {
-        let view = Rect::new(x - 12.0 - view_w, rect.y + 20.0, view_w, 44.0);
+        let view = Rect::new(close.x - 12.0 - view_w, rect.y + 20.0, view_w, 44.0);
         button(
             c,
             view,

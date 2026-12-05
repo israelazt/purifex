@@ -119,6 +119,7 @@ impl Core {
             Action::FindTraces(name) => self.find_traces(name),
             Action::RefreshApps => self.refresh_apps(),
             Action::StopWaiting => self.stop_waiting(),
+            Action::DismissLeftovers => self.leftovers_dismissed(),
             Action::RestoreBackup(file) => self.backup_restored(&file),
             Action::SetFilter(filter) => self.model.filter = filter,
             Action::SetQuery(query) => self.model.query = query,
@@ -1034,6 +1035,7 @@ mod tests {
         assert!(log.borrow().removed.is_empty());
         let AppsFixture { mut core, log, .. } = apps_page_with(vec![], administrator());
         core.resume_force_uninstall(id);
+        prepared(&mut core);
         assert!(core.model().confirm.is_none());
         assert_eq!(log.borrow().removed.len(), 1, "its entry went");
     }
@@ -1725,6 +1727,12 @@ mod tests {
         assert!(log.borrow().removed.is_empty() && log.borrow().launched.is_empty());
         c.apply(Action::AskForceUninstall("HKLM64:OBS Studio".into()));
         c.apply(Action::Confirm);
+        assert!(
+            c.model().preparing.as_ref().is_some_and(|p| p.forced),
+            "the window is told at once"
+        );
+        assert!(log.borrow().removed.is_empty(), "the safety nets go first");
+        prepared(&mut c);
         let removed = log.borrow().removed.clone();
         assert_eq!(removed.len(), 1);
         assert!(removed[0].ends_with(r"Uninstall\OBS Studio"), "{removed:?}");
@@ -1732,6 +1740,8 @@ mod tests {
         assert_eq!(c.model().uninstalled.as_deref(), Some("OBS Studio"));
         let said = c.model().message.clone().unwrap();
         assert!(said.contains("sin su desinstalador"), "{said}");
+        c.apply(Action::DismissLeftovers);
+        assert!(c.model().uninstalled.is_none() && c.model().message.is_none());
     }
 
     #[test]

@@ -232,6 +232,8 @@ pub enum Action {
     RefreshApps,
     /// Stop waiting for the uninstaller that was started here.
     StopWaiting,
+    /// Close the notice of what an uninstalled app left.
+    DismissLeftovers,
     /// Register an app again from the copy kept in this file.
     RestoreBackup(String),
     /// Moves to the quarantine the traces of an app that are checked. The list is the

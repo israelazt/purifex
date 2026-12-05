@@ -37,4 +37,6 @@ pub struct Preparing {
     pub app: String,
     /// The parts already done.
     pub done: Vec<crate::prep_step::PrepStep>,
+    /// Without its uninstaller.
+    pub forced: bool,
 }

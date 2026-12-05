@@ -91,7 +91,7 @@ pub trait Services {
         settings: &purifex_domain::app_list::AppListSettings,
     ) -> Result<(), String>;
     /// Takes an app out without its uninstaller: its entry goes to the quarantine.
-    fn force_uninstall(&mut self, query: &str) -> Result<Started, String>;
+    fn start_force_uninstall(&mut self, app: &InstalledApp) -> Result<(), String>;
     /// Shows the registry key of an app in the registry editor.
     fn open_registry_key(&mut self, key: &str) -> Result<(), String>;
     /// Opens the web page an app registered (any `https` address).

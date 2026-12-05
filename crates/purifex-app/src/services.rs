@@ -219,9 +219,8 @@ where
             .save(settings)
     }
 
-    fn force_uninstall(&mut self, query: &str) -> Result<Started, String> {
-        let (listed, _) = self.installed()?;
-        self.cleaning.force_uninstall(&listed, query)
+    fn start_force_uninstall(&mut self, app: &InstalledApp) -> Result<(), String> {
+        self.prepare_forced(app)
     }
 
     fn open_registry_key(&mut self, key: &str) -> Result<(), String> {

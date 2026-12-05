@@ -287,6 +287,7 @@ mod states {
             "preparing" => {
                 (model.traces, model.traces_open) = (None, false);
                 model.preparing = Some(purifex_domain::view::Preparing {
+                    forced: false,
                     app: "Inkscape".into(),
                     done: vec![purifex_domain::prep_step::PrepStep::Registry],
                 });

@@ -116,6 +116,16 @@ impl Core {
         self.model.traces_open = false;
         self.model.confirm = None;
         let wizard = self.model.wizard.take();
+        // A search that found nothing has nothing more to offer once it was read.
+        let nothing = self.model.finding.is_none()
+            && self
+                .model
+                .traces
+                .as_ref()
+                .is_some_and(|r| r.proposed.is_empty());
+        if wizard.is_some() && nothing {
+            self.leftovers_dismissed();
+        }
         if let Some(Wizard {
             app,
             left_installed: Some(_),
@@ -124,6 +134,12 @@ impl Core {
         {
             self.uninstall_given_up(&app);
         }
+    }
+
+    /// The notice of what an app left goes away, with what it said.
+    pub(super) fn leftovers_dismissed(&mut self) {
+        (self.model.uninstalled, self.model.message) = (None, None);
+        (self.model.traces, self.model.traces_open) = (None, false);
     }
 
     pub(super) fn find_traces(&mut self, name: String) {

@@ -19,12 +19,15 @@ pub struct UninstallJob {
     points: Option<Arc<dyn RestorePoints>>,
     /// The one already taken for a batch.
     batch_point: Option<RestorePointOutcome>,
+    /// Without its uninstaller: its entry goes to the quarantine instead.
+    forced: bool,
 }
 
 /// An app ready to be uninstalled: what was seen of it and what Windows said of the restore point.
 pub struct Prepared {
     app: InstalledApp,
     restore_point: RestorePointOutcome,
+    forced: bool,
 }
 
 impl UninstallJob {
@@ -47,6 +50,7 @@ impl UninstallJob {
         Prepared {
             app: self.app,
             restore_point,
+            forced: self.forced,
         }
     }
 }
@@ -63,16 +67,6 @@ pub(super) fn asked(points: Option<&dyn RestorePoints>, why: &str) -> RestorePoi
 }
 
 impl Cleaning {
-    /// The restore point before an app is removed without its uninstaller (or the batch's).
-    pub(super) fn restore_point_for(&self, app: &InstalledApp) -> RestorePointOutcome {
-        self.batch_point.clone().unwrap_or_else(|| {
-            asked(
-                self.restore_points.as_deref(),
-                &format!("Purifex: antes de desinstalar {}", app.name),
-            )
-        })
-    }
-
     /// Whether the uninstaller of the app can be started. It only looks.
     pub fn check_uninstaller(&self, app: &InstalledApp) -> Result<(), String> {
         match &self.launcher {
@@ -93,20 +87,35 @@ impl Cleaning {
         }
         // Before anything else: no restore point for an uninstaller that cannot start.
         self.check_uninstaller(&app)?;
-        Ok(UninstallJob {
+        Ok(self.job(app, false))
+    }
+
+    /// The job of an app already found to be one that may be removed.
+    pub(super) fn job(&self, app: InstalledApp, forced: bool) -> UninstallJob {
+        UninstallJob {
             app,
             probe: self.probe.clone(),
             points: self.restore_points.clone(),
             batch_point: self.batch_point.clone(),
-        })
+            forced,
+        }
     }
 
-    /// Keeps what was seen of the app, copies its registration and starts its uninstaller.
+    /// Keeps what was seen of the app, copies its registration and starts its uninstaller (or,
+    /// forced, takes its entry out).
     pub fn finish_uninstall(&mut self, prepared: Prepared) -> Result<Started, String> {
-        let Prepared { app, restore_point } = prepared;
+        let Prepared {
+            app,
+            restore_point,
+            forced,
+        } = prepared;
         self.store()?.remember(&app)?;
         let registry_copy = self.registry_copy_of(&app);
         let running = match &self.launcher {
+            _ if forced => {
+                self.remove_entry(&app)?;
+                None
+            }
             Some(launcher) => Some(launcher.launch(&app)?),
             None => None,
         };

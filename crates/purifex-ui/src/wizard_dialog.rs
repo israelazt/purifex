@@ -49,8 +49,8 @@ pub(crate) fn view(m: &Model) -> Option<DialogView> {
             done_body(m, *done),
             done_buttons(m, wizard),
         )
-    } else if m.preparing.is_some() {
-        preparing_step(app)
+    } else if let Some(preparing) = &m.preparing {
+        preparing_step(app, preparing.forced)
     } else if let Some(id) = &wizard.left_installed {
         left_installed_step(app, id)
     } else if m.waiting {
@@ -124,11 +124,16 @@ fn removing_step(app: &str) -> Step {
     )
 }
 
-fn preparing_step(app: &str) -> Step {
+fn preparing_step(app: &str, forced: bool) -> Step {
+    let before = if forced {
+        "quitar sin su desinstalador a"
+    } else {
+        "abrir el desinstalador de"
+    };
     (
         0,
         format!("Preparando {app}"),
-        format!("Antes de abrir el desinstalador de {app}, Purifex guarda lo necesario para encontrar sus restos y pide a Windows un punto de restauración. Puede tardar un momento."),
+        format!("Antes de {before} {app}, Purifex guarda lo necesario para encontrar sus restos y pide a Windows un punto de restauración. Puede tardar un momento."),
         vec![button("Ocultar", "x", false, Action::CloseWizard)],
     )
 }
@@ -522,6 +527,7 @@ mod tests {
     fn while_preparing_the_window_lists_each_part_with_what_is_done() {
         let mut m = model(Wizard::new("Zed"));
         m.preparing = Some(purifex_domain::view::Preparing {
+            forced: false,
             app: "Zed".into(),
             done: vec![PrepStep::Registry],
         });

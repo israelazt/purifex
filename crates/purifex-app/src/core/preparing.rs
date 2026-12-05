@@ -106,6 +106,16 @@ impl Core {
 
     /// Uninstalls an app the window lists, after the person confirmed.
     pub(super) fn uninstalled(&mut self, id: &str) {
+        self.start_removing_app(id, false);
+    }
+
+    /// Forces the removal of an app after the person confirmed: no uninstaller runs, and the
+    /// safety nets are made off the window's thread, as for any other.
+    pub(super) fn force_uninstalled(&mut self, id: &str) {
+        self.start_removing_app(id, true);
+    }
+
+    fn start_removing_app(&mut self, id: &str, forced: bool) {
         let Some(app) = self
             .model
             .apps
@@ -117,7 +127,12 @@ impl Core {
             self.model.error = Some("Esa app ya no está en la lista.".into());
             return;
         };
-        match self.services.start_uninstall(&app) {
+        let started = if forced {
+            self.services.start_force_uninstall(&app)
+        } else {
+            self.services.start_uninstall(&app)
+        };
+        match started {
             Ok(()) => {
                 (self.model.message, self.model.traces) = (None, None);
                 self.model.traces_open = false;
@@ -127,6 +142,7 @@ impl Core {
                 self.model.preparing = Some(Preparing {
                     app: app.name,
                     done: Vec::new(),
+                    forced,
                 });
                 self.pending = true;
             }
@@ -150,7 +166,10 @@ impl Core {
             }
             UninstallPolled::Done(Ok(started)) => {
                 self.model.preparing = None;
-                self.uninstaller_started(&started);
+                match started.running {
+                    Some(_) => self.uninstaller_started(&started),
+                    None => self.forced_out(&started),
+                }
                 true
             }
             UninstallPolled::Done(Err(error)) => {

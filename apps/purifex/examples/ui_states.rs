@@ -227,6 +227,7 @@ mod states {
             Some("quarantine" | "empty") => {
                 model.traces_open = false;
                 model.quarantine = Some(purifex_domain::quarantine::QuarantineInfo {
+                    next: None,
                     items: 14,
                     bytes: 205_569_471,
                     oldest: purifex_domain::date::Date::new(2026, 11, 14),

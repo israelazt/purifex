@@ -67,6 +67,36 @@ pub struct QuarantineInfo {
     pub expired: usize,
     /// The app whose removal is the most recent one still open.
     pub latest: Option<Latest>,
+    /// What will be deleted for good first, and when.
+    pub next: Option<Release>,
+}
+
+/// The removals that reach their last day together.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Release {
+    pub day: Date,
+    pub items: usize,
+    /// What they took when removed.
+    pub bytes: u64,
+    /// The app the biggest of them was removed with.
+    pub mostly: String,
+}
+
+/// The first day something that is still waiting will be let go.
+fn next_release(open: &[&CleanupEntry], today: Date) -> Option<Release> {
+    let due = |e: &CleanupEntry| {
+        e.on.and_then(|day| Date::from_days(day.days() + QUARANTINE_DAYS))
+            .filter(|due| today.days_until(*due) > 0)
+    };
+    let day = open.iter().filter_map(|e| due(e)).min()?;
+    let together: Vec<_> = open.iter().filter(|e| due(e) == Some(day)).collect();
+    let biggest = together.iter().max_by_key(|e| e.trace.bytes)?;
+    Some(Release {
+        day,
+        items: together.len(),
+        bytes: together.iter().map(|e| e.trace.bytes).sum(),
+        mostly: biggest.app.clone(),
+    })
 }
 
 impl QuarantineInfo {
@@ -77,6 +107,7 @@ impl QuarantineInfo {
             bytes,
             oldest: open.iter().filter_map(|e| e.on).min(),
             expired: expired(entries, today).len(),
+            next: next_release(&open, today),
             latest: open.iter().max_by_key(|e| e.seq).map(|last| Latest {
                 app: last.app.clone(),
                 items: open_removals_of(entries, &last.app).len(),
@@ -95,6 +126,15 @@ impl QuarantineInfo {
         );
         if let Some(day) = self.oldest {
             text.push_str(&format!(" El más antiguo es del {day}."));
+        }
+        if let Some(next) = &self.next {
+            text.push_str(&format!(
+                " El {} se borran para siempre {} ({}), sobre todo de {}.",
+                next.day,
+                next.items,
+                size_text(Some(next.bytes.div_ceil(1024))),
+                next.mostly
+            ));
         }
         text
     }
@@ -261,6 +301,24 @@ mod tests {
         assert_eq!(
             QuarantineInfo::of(&[], 0, day(1)).to_text(),
             "La cuarentena está vacía."
+        );
+    }
+
+    #[test]
+    fn what_goes_first_is_said_before_it_goes_with_its_day_size_and_app() {
+        let mut big = removed(2, Some(day(5)));
+        (big.app, big.trace.bytes) = ("Bun".into(), 3 * 1024 * 1024);
+        let log = [removed(1, Some(day(5))), big, removed(3, Some(day(8)))];
+        let info = QuarantineInfo::of(&log, 0, day(6));
+        let next = info.next.as_ref().unwrap();
+        assert_eq!(
+            (next.day, next.items, next.mostly.as_str()),
+            (day(12), 2, "Bun")
+        );
+        let text = info.to_text();
+        assert!(
+            text.contains("2026-11-12 se borran para siempre 2 (3 MB), sobre todo de Bun"),
+            "{text}"
         );
     }
 

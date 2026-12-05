@@ -23,17 +23,43 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 pub struct LocalCleanup {
     base: Option<PathBuf>,
+    /// Deleting for good runs on a thread of its own.
+    in_background: bool,
 }
 
 impl LocalCleanup {
     pub fn new() -> Self {
         Self {
             base: crate::data_dir::data_dir(),
+            in_background: false,
         }
     }
 
     pub fn in_dir(base: PathBuf) -> Self {
-        Self { base: Some(base) }
+        Self {
+            base: Some(base),
+            in_background: false,
+        }
+    }
+
+    /// For the window: what is deleted for good leaves the quarantine at once and is erased
+    /// on another thread. What a program closed too soon left behind is erased now.
+    pub fn deleting_in_background(mut self) -> Self {
+        self.in_background = true;
+        if let Some(base) = &self.base {
+            erase_later(base.join(DISCARDED));
+        }
+        self
+    }
+
+    /// Moves the folder of a removal out of the quarantine and erases it on another thread.
+    fn discard(&self, folder: &Path, seq: u64) -> Result<(), String> {
+        let bin = self.base()?.join(DISCARDED);
+        fs::create_dir_all(&bin).map_err(|e| io_message(&e, "no se pudo borrar la copia"))?;
+        let gone = bin.join(format!("{seq}-{}", std::process::id()));
+        fs::rename(folder, &gone).map_err(|e| io_message(&e, "no se pudo borrar la copia"))?;
+        erase_later(gone);
+        Ok(())
     }
 
     fn base(&self) -> Result<&PathBuf, String> {
@@ -50,6 +76,26 @@ impl LocalCleanup {
 impl Default for LocalCleanup {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Where what is being erased waits, outside the quarantine.
+const DISCARDED: &str = "discarded";
+
+/// Erases a folder of the discarded ones on its own thread. What cannot be erased stays
+/// there and is tried again the next time the window opens.
+fn erase_later(folder: PathBuf) {
+    let spawned = std::thread::Builder::new()
+        .name("erase".into())
+        .spawn(move || {
+            if folder.exists() {
+                if let Err(e) = remove_tree(&folder) {
+                    purifex_domain::log_error!("erasing {}: {e}", folder.display());
+                }
+            }
+        });
+    if let Err(e) = spawned {
+        purifex_domain::log_error!("no thread to erase: {e}");
     }
 }
 
@@ -258,6 +304,11 @@ impl CleanupStore for LocalCleanup {
         if !folder.exists() {
             return Ok(0);
         }
+        if self.in_background {
+            // Counting it again would take as long as erasing it: what was noted is said.
+            self.discard(&folder, entry.seq)?;
+            return Ok(entry.trace.bytes);
+        }
         let bytes = folder_size(&folder);
         remove_tree(&folder).map_err(|e| io_message(&e, "no se pudo borrar la copia"))?;
         Ok(bytes)
@@ -423,6 +474,28 @@ mod tests {
         let mut t = trace(TraceKind::RegistryValue, key);
         t.value = Some(name.into());
         t
+    }
+
+    #[test]
+    fn in_the_window_a_purge_leaves_the_quarantine_at_once_and_is_erased_apart() {
+        let work = temp("q-later");
+        let base = work.join("Purifex");
+        let victim = work.join("resto");
+        fs::create_dir_all(&victim).unwrap();
+        fs::write(victim.join("a.bin"), b"abc").unwrap();
+        let mut store = LocalCleanup::in_dir(base.clone()).deleting_in_background();
+        let t = trace(TraceKind::Folder, &victim.to_string_lossy());
+        let kept = store.remove(&t, 1).unwrap();
+        assert_eq!(store.purge(&entry(1, t, kept)), Ok(1), "the size noted");
+        assert!(!base.join("quarantine").join("1").exists(), "gone at once");
+        let bin = base.join(DISCARDED);
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        let left = || fs::read_dir(&bin).map_or(0, Iterator::count);
+        while left() > 0 && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert_eq!(left(), 0, "and erased");
+        let _ = fs::remove_dir_all(&work);
     }
 
     #[test]

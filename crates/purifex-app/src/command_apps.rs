@@ -43,9 +43,10 @@ pub enum AppsCommand {
     Junk {
         json: bool,
     },
-    /// What the quarantine holds.
+    /// What the quarantine holds; with `expire`, first lets go of what is old enough.
     Quarantine {
         json: bool,
+        expire: bool,
     },
     /// Empties the quarantine for good (without `--yes`: only says how much).
     Purge {
@@ -102,9 +103,18 @@ fn read_flags(words: Vec<&str>) -> Result<(bool, bool, Vec<&str>), String> {
 
 impl AppsCommand {
     pub fn parse<'a>(args: impl Iterator<Item = &'a str>) -> Result<Self, String> {
-        let (json_first, command, rest) = split_command(args);
+        let (json_first, command, mut rest) = split_command(args);
+        let before = rest.len();
+        if command == Some("quarantine") {
+            rest.retain(|word| *word != "--expire");
+        }
+        let expire = rest.len() < before;
         let (json_later, yes, words) = read_flags(rest)?;
-        Self::build(command, json_first || json_later, yes, &words)
+        let json = json_first || json_later;
+        match Self::build(command, json, yes, &words)? {
+            Self::Quarantine { json, .. } => Ok(Self::Quarantine { json, expire }),
+            built => Ok(built),
+        }
     }
 
     /// The order from its command (`traces`, `clean`...), the flags and the name of the app.
@@ -137,7 +147,10 @@ impl AppsCommand {
             Some("startup") => Ok(Self::Startup { json }),
             Some("logs") => Ok(Self::Logs { json }),
             Some("junk") => Ok(Self::Junk { json }),
-            Some("quarantine") => Ok(Self::Quarantine { json }),
+            Some("quarantine") => Ok(Self::Quarantine {
+                json,
+                expire: false,
+            }),
             Some("purge") => Ok(Self::Purge { yes, json }),
             Some(_) => {
                 let seq = name.trim().trim_start_matches('#').parse().map_err(|_| {
@@ -158,7 +171,7 @@ impl AppsCommand {
                 | Self::Startup { json: true }
                 | Self::Logs { json: true }
                 | Self::Junk { json: true }
-                | Self::Quarantine { json: true }
+                | Self::Quarantine { json: true, .. }
                 | Self::Purge { json: true, .. }
         )
     }
@@ -199,8 +212,10 @@ impl AppsCommand {
             Self::Startup { .. } => services.startup_items().map(Outcome::Startup),
             Self::Logs { .. } => services.install_logs().map(Outcome::Logs),
             Self::Junk { .. } => services.junk_scan().map(Outcome::Junk),
-            Self::Quarantine { .. } => {
-                services.expire_quarantine()?;
+            Self::Quarantine { expire, .. } => {
+                if expire {
+                    services.expire_quarantine()?;
+                }
                 services.quarantine().map(Outcome::Quarantine)
             }
             Self::Purge { yes, .. } => services.empty_quarantine(yes).map(Outcome::Purge),
@@ -259,8 +274,19 @@ mod tests {
     fn the_quarantine_can_be_looked_at_and_emptied_only_with_yes() {
         assert_eq!(
             parse(&["quarantine", "--json"]).unwrap(),
-            AppsCommand::Quarantine { json: true }
+            AppsCommand::Quarantine {
+                json: true,
+                expire: false
+            }
         );
+        assert_eq!(
+            parse(&["quarantine", "--expire"]).unwrap(),
+            AppsCommand::Quarantine {
+                json: false,
+                expire: true
+            }
+        );
+        assert!(parse(&["purge", "--expire"]).is_err());
         assert_eq!(
             parse(&["purge"]).unwrap(),
             AppsCommand::Purge {

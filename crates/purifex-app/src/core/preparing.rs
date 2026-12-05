@@ -169,14 +169,14 @@ impl Core {
                 changed
             }
             UninstallPolled::Done(Ok(started)) => {
-                self.model.preparing = None;
+                let forced = self.model.preparing.take().is_some_and(|p| p.forced);
                 if self.batch_preparing.take().is_some() {
                     self.batch_uninstaller_started(*started);
                     return true;
                 }
-                match started.running {
-                    Some(_) => self.uninstaller_started(&started),
-                    None => self.forced_out(&started),
+                match forced {
+                    true => self.forced_out(&started),
+                    false => self.uninstaller_started(&started),
                 }
                 true
             }

@@ -20,7 +20,7 @@ pub fn run(args: &[String]) {
             std::process::exit(2);
         }
     };
-    let mut app = build_app();
+    let mut app = build_app(matches!(command, Command::Ui(_)));
     match command {
         Command::Mcp => serve_mcp(&mut app),
         Command::Ui(options) => open_window(app, options),
@@ -40,7 +40,7 @@ fn install_monitor() -> purifex_app::Monitoring {
 }
 
 /// The application with the real adapters of Windows: the only place that knows them.
-fn build_app() -> impl purifex_app::Services + 'static {
+fn build_app(window: bool) -> impl purifex_app::Services + 'static {
     use purifex_app::{AllApps, App, Archive, Candidates, Fixer, Offering, Recorder, Scanner};
     use purifex_platform::{
         BrowserOpener, ExplorerOpener, JsonlCandidates, JsonlHistory, LocalAppList,
@@ -69,7 +69,7 @@ fn build_app() -> impl purifex_app::Services + 'static {
             Box::new(RegistryApps),
             Box::new(StorePackages),
         ])))
-        .with_cleaning(cleaning())
+        .with_cleaning(cleaning(window))
         .with_monitoring(install_monitor())
         .with_startup(Box::new(purifex_platform::WindowsStartup))
         .with_elevation(Box::new(WindowsElevation))
@@ -77,20 +77,25 @@ fn build_app() -> impl purifex_app::Services + 'static {
 }
 
 /// The cleaning of what apps leave and of the junk, over the real adapters.
-fn cleaning() -> purifex_app::Cleaning {
+fn cleaning(window: bool) -> purifex_app::Cleaning {
     use purifex_app::{Cleaning, UninstallByKind};
     use purifex_platform::{
         LocalBackups, LocalCleanup, LocalInstallLogs, RegisteredUninstaller, StoreUninstaller,
         SystemClock, WindowsProcesses, WindowsRestorePoints, WindowsSeedProbe, WindowsTraceFinder,
     };
 
+    // A command ends when it has said what it did: only the window can erase afterwards.
+    let quarantine = match window {
+        true => LocalCleanup::new().deleting_in_background(),
+        false => LocalCleanup::new(),
+    };
     Cleaning::new(
         Box::new(WindowsTraceFinder),
         Box::new(UninstallByKind::new(
             Box::new(RegisteredUninstaller),
             Box::new(StoreUninstaller),
         )),
-        Box::new(LocalCleanup::new()),
+        Box::new(quarantine),
     )
     .with_probe(Box::new(WindowsSeedProbe))
     .with_restore_points(Box::new(WindowsRestorePoints))

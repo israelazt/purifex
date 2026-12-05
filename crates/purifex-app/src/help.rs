@@ -15,7 +15,7 @@ Uso:
   purifex apps startup [--json]   Lo que arranca con Windows (no cambia nada)
   purifex apps logs [--json]      Registros de instalaciones vigiladas
   purifex apps junk [--json]      Basura de Windows que se podría limpiar (no mueve nada)
-  purifex apps quarantine [--json]
+  purifex apps quarantine [--expire] [--json]
                                   Lo que guarda la cuarentena de restos (y suelta lo que lleva 7 días)
   purifex apps purge [--yes]      Vacía la cuarentena para siempre (sin --yes solo dice cuánto)
   purifex disk scan [--root CARPETA] [--json]

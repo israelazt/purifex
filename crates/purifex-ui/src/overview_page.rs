@@ -167,7 +167,7 @@ mod tests {
             "dispositivos",
             "PRINCIPIOS",
             "PISTAS DE LA ÚLTIMA PARTIDA",
-            "Solo lectura",
+            "Con tu permiso",
         ] {
             assert!(all.contains(expected), "{expected}: {all}");
         }

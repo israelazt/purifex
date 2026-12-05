@@ -72,7 +72,7 @@ pub fn topbar(c: &mut Canvas, m: &Model, width: f32) {
     );
     // The chips, aligned with the content of the pages.
     let mut x = SIDEBAR_W;
-    x += chip(c, x, "Solo lectura", "", None, true, true) + 12.0;
+    x += chip(c, x, "Pregunta antes de cambiar", "", None, true, true) + 12.0;
     x += chip(
         c,
         x,
@@ -297,8 +297,8 @@ fn drivers_state(c: &mut Canvas, m: &Model, foot: Rect) {
         left,
         right,
         foot.y + 14.0,
-        "Modo",
-        "Solo lectura",
+        "Cambios",
+        "Con permiso",
         Some(Tone::Green),
     );
     let health = m
@@ -386,11 +386,11 @@ mod tests {
     }
 
     #[test]
-    fn the_top_bar_says_it_is_read_only_and_has_no_telemetry() {
+    fn the_top_bar_says_it_asks_before_changing_and_has_no_telemetry() {
         let mut c = Canvas::new(&FakeText, None);
         topbar(&mut c, &Model::default(), 1440.0);
         let (texts, hits) = texts(c);
-        for expected in ["PURIFEX", "Solo lectura", "Sin telemetría"] {
+        for expected in ["PURIFEX", "Pregunta antes de cambiar", "Sin telemetría"] {
             assert!(texts.iter().any(|t| t == expected), "{expected}");
         }
         assert!(hits.is_empty());

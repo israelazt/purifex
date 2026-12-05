@@ -145,6 +145,8 @@ pub struct Model {
     pub finding: Option<String>,
     /// The uninstall being prepared; its uninstaller has not opened yet.
     pub preparing: Option<Preparing>,
+    /// The app whose things are being put back from the quarantine.
+    pub restoring: Option<String>,
     /// The removal of leftovers going on, moved in slices so the window keeps answering.
     pub removing: Option<Removing>,
     /// The parts of that search that have already finished.

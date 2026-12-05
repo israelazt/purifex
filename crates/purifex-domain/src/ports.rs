@@ -150,6 +150,9 @@ pub trait Uninstaller {
 /// What a removal answers for a trace that someone else already took away.
 pub const ALREADY_GONE: &str = "ya no existe";
 
+/// Puts one thing of a log back. Windows can take a while, so it owns what it needs.
+pub type PutBack<T> = std::sync::Arc<dyn Fn(&T) -> Result<(), String> + Send + Sync>;
+
 /// Takes traces out of their place into a quarantine that can give them back, and
 /// keeps the log of what it did.
 pub trait CleanupStore {
@@ -162,8 +165,9 @@ pub trait CleanupStore {
     /// Asks Windows to delete the file or folder at the next restart, for what a program has
     /// open and cannot be moved. Nothing is kept: it cannot be put back. Needs an administrator.
     fn delete_at_reboot(&mut self, trace: &crate::app_traces::Trace) -> Result<(), String>;
-    /// Puts the removed thing back where it was (it must not exist there now).
-    fn restore(&mut self, entry: &crate::cleanup_log::CleanupEntry) -> Result<(), String>;
+    /// What puts a removed thing back where it was (it must not exist there now). It takes
+    /// nothing of the store, so it can run off the thread of the window.
+    fn restorer(&self) -> PutBack<crate::cleanup_log::CleanupEntry>;
     fn entries(&self) -> Result<Vec<crate::cleanup_log::CleanupEntry>, String>;
     fn append(&mut self, entry: &crate::cleanup_log::CleanupEntry) -> Result<(), String>;
     /// Keeps what was known of an app when its uninstaller was started (afterwards
@@ -186,9 +190,10 @@ pub trait Backups {
     fn record(&self, entry: &crate::safeguard::BackupEntry) -> Result<(), String>;
     /// The copies that were taken, oldest first.
     fn entries(&self) -> Result<Vec<crate::safeguard::BackupEntry>, String>;
-    /// Registers the app again from a copy of the log (`reg import`). It refuses when the key
-    /// exists: the app is registered, and importing would merge the old values into it.
-    fn restore(&self, entry: &crate::safeguard::BackupEntry) -> Result<(), String>;
+    /// What registers the app again from a copy of the log (`reg import`), on any thread. It
+    /// refuses when the key exists: the app is registered, and importing would merge the old
+    /// values into it.
+    fn restorer(&self) -> PutBack<crate::safeguard::BackupEntry>;
     /// Deletes a copy of the log: its file and its line. The registration of the app can no
     /// longer be put back with it.
     fn delete(&self, entry: &crate::safeguard::BackupEntry) -> Result<(), String>;

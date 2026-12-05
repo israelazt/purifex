@@ -5,10 +5,11 @@
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use purifex_domain::apps::InstalledApp;
-use purifex_domain::ports::Backups;
+use purifex_domain::ports::{Backups, PutBack};
 use purifex_domain::safeguard::BackupEntry;
 
 use super::quarantine::reg;
@@ -58,6 +59,20 @@ fn slug(name: &str) -> String {
     clean.trim_matches('-').to_string()
 }
 
+impl LocalBackups {
+    fn import(&self, entry: &BackupEntry) -> Result<(), String> {
+        // Only a copy this program made is imported: it must be one of its own files.
+        let known = self.entries()?.iter().any(|e| e == entry);
+        if !known {
+            return Err("esa copia no es de Purifex".into());
+        }
+        if reg(&["query", &entry.key]).is_ok() {
+            return Err("la app ya está registrada: no se mezcla con la copia".into());
+        }
+        reg(&["import", &entry.registry_copy])
+    }
+}
+
 impl Backups for LocalBackups {
     fn save(&self, app: &InstalledApp) -> Result<Option<String>, String> {
         let Some(key) = app.registry_key() else {
@@ -99,16 +114,11 @@ impl Backups for LocalBackups {
             .collect())
     }
 
-    fn restore(&self, entry: &BackupEntry) -> Result<(), String> {
-        // Only a copy this program made is imported: it must be one of its own files.
-        let known = self.entries()?.iter().any(|e| e == entry);
-        if !known {
-            return Err("esa copia no es de Purifex".into());
-        }
-        if reg(&["query", &entry.key]).is_ok() {
-            return Err("la app ya está registrada: no se mezcla con la copia".into());
-        }
-        reg(&["import", &entry.registry_copy])
+    fn restorer(&self) -> PutBack<BackupEntry> {
+        let own = Self {
+            base: self.base.clone(),
+        };
+        Arc::new(move |entry| own.import(entry))
     }
 
     fn delete(&self, entry: &BackupEntry) -> Result<(), String> {
@@ -237,13 +247,12 @@ mod tests {
         backups.record(&entry).unwrap();
         assert_eq!(backups.entries().unwrap(), std::slice::from_ref(&entry));
         // Registered: nothing is merged.
-        assert!(backups
-            .restore(&entry)
+        assert!(backups.restorer()(&entry)
             .unwrap_err()
             .contains("ya está registrada"));
         // Gone (the uninstaller ran): the copy brings it back.
         reg(&["delete", &key, "/f"]).unwrap();
-        let back = backups.restore(&entry);
+        let back = backups.restorer()(&entry);
         let registered = reg(&["query", &key]).is_ok();
         let _ = reg(&["delete", &key, "/f"]);
         let _ = fs::remove_dir_all(dir);
@@ -260,7 +269,7 @@ mod tests {
             registry_copy: r"C:\Windows\evil.reg".into(),
             on: None,
         };
-        let error = LocalBackups::in_dir(dir).restore(&stranger).unwrap_err();
+        let error = LocalBackups::in_dir(dir).restorer()(&stranger).unwrap_err();
         assert!(error.contains("no es de Purifex"));
     }
 

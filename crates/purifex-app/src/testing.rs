@@ -320,7 +320,9 @@ impl purifex_domain::ports::HistoryStore for FakeFixes {
 pub struct CleanLog {
     pub launched: Vec<String>,
     pub removed: Vec<String>,
-    pub restored: Vec<String>,
+    pub restored: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
+    /// How long Windows takes to put one back.
+    pub restore_delay_ms: u64,
     pub entries: Vec<purifex_domain::cleanup_log::CleanupEntry>,
     pub remembered: Vec<purifex_domain::apps::InstalledApp>,
     /// Locations that refuse to be removed (in use).
@@ -386,12 +388,16 @@ impl purifex_domain::ports::CleanupStore for FakeCleaning {
     fn is_locked(&self, trace: &purifex_domain::app_traces::Trace) -> bool {
         self.0.borrow().stuck.contains(&trace.location)
     }
-    fn restore(&mut self, entry: &purifex_domain::cleanup_log::CleanupEntry) -> Result<(), String> {
-        self.0
-            .borrow_mut()
-            .restored
-            .push(entry.trace.location.clone());
-        Ok(())
+    fn restorer(
+        &self,
+    ) -> purifex_domain::ports::PutBack<purifex_domain::cleanup_log::CleanupEntry> {
+        let log = self.0.borrow();
+        let (restored, delay) = (log.restored.clone(), log.restore_delay_ms);
+        std::sync::Arc::new(move |entry| {
+            std::thread::sleep(std::time::Duration::from_millis(delay));
+            restored.lock().unwrap().push(entry.trace.location.clone());
+            Ok(())
+        })
     }
     fn entries(&self) -> Result<Vec<purifex_domain::cleanup_log::CleanupEntry>, String> {
         Ok(self.0.borrow().entries.clone())

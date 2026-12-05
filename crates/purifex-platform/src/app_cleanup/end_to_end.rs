@@ -142,7 +142,7 @@ fn an_uninstalled_app_leaves_a_folder_a_task_and_a_startup_entry_that_go_out_and
     assert!(!scene.startup_entry_exists(), "the entry is gone");
 
     for entry in &entries {
-        store.restore(entry).unwrap();
+        store.restorer()(entry).unwrap();
     }
     assert!(scene.folder.join("run.exe").exists() && tasks::exists(&scene.task));
     assert!(scene.startup_entry_exists(), "the entry is back");

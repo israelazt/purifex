@@ -32,6 +32,7 @@ mod searching;
 mod uninstalling;
 pub use naming::find;
 pub use removing::RemovalStart;
+pub use restoring::{RestoreAsk, RestoreItem, RestoreJob, RestoreOutcome, RestoreStep};
 pub use searching::SearchJob;
 pub use uninstalling::{Prepared, UninstallJob};
 mod startup;
@@ -203,14 +204,18 @@ impl Cleaning {
 
     /// Puts back what removal `seq` took out.
     pub fn restore(&mut self, seq: u64) -> Result<CleanupEntry, String> {
-        let today = self.today();
-        let store = self.store()?;
-        let log = store.entries()?;
+        let entry = self.removal_to_restore(seq)?;
+        (self.store()?.restorer())(&entry)?;
+        self.note_restored(&entry)
+    }
+
+    /// The removal `seq`, if it can still be put back.
+    fn removal_to_restore(&mut self, seq: u64) -> Result<CleanupEntry, String> {
+        let log = self.store()?.entries()?;
         let entry = log
             .iter()
             .find(|e| e.seq == seq && e.state == CleanupState::Removed)
-            .ok_or_else(|| format!("no hay ninguna eliminación #{seq}"))?
-            .clone();
+            .ok_or_else(|| format!("no hay ninguna eliminación #{seq}"))?;
         if is_restored(&log, seq) {
             return Err(format!("la eliminación #{seq} ya se devolvió"));
         }
@@ -219,14 +224,20 @@ impl Cleaning {
                 "la copia de la eliminación #{seq} ya se borró de la cuarentena: no se puede devolver"
             ));
         }
-        store.restore(&entry)?;
+        Ok(entry.clone())
+    }
+
+    /// Writes in the log that a removal was put back.
+    fn note_restored(&mut self, entry: &CleanupEntry) -> Result<CleanupEntry, String> {
+        let today = self.today();
+        let store = self.store()?;
         let line = CleanupEntry {
-            seq: next_seq(&log),
+            seq: next_seq(&store.entries()?),
             app: entry.app.clone(),
             trace: entry.trace.clone(),
-            kept: entry.kept,
+            kept: entry.kept.clone(),
             state: CleanupState::Restored,
-            settles: Some(seq),
+            settles: Some(entry.seq),
             on: today,
         };
         store.append(&line)?;
@@ -531,10 +542,10 @@ mod tests {
         let listed = c.backups().unwrap();
         assert_eq!(listed[0].app, "OBS Studio");
         assert_eq!(listed[1].app, "Discord");
-        let entry = c.restore_backup(&listed[1].registry_copy).unwrap();
+        let entry = c.restore_copy(&listed[1].registry_copy).unwrap();
         assert_eq!(entry.app, "Discord");
-        assert_eq!(backup.restored.borrow().as_slice(), ["Discord"]);
-        let error = c.restore_backup(r"C:\otro\evil.reg").unwrap_err();
+        assert_eq!(backup.restored.lock().unwrap().as_slice(), ["Discord"]);
+        let error = c.restore_copy(r"C:\otro\evil.reg").unwrap_err();
         assert!(error.contains("no está en la lista"));
     }
 
@@ -770,7 +781,7 @@ mod tests {
             .seq;
         let line = c.restore(seq).unwrap();
         assert_eq!(line.settles, Some(seq));
-        assert_eq!(log.borrow().restored, [DATA]);
+        assert_eq!(*log.borrow().restored.lock().unwrap(), [DATA]);
         assert!(c.restore(seq).unwrap_err().contains("ya se devolvió"));
         assert!(c.restore(99).unwrap_err().contains("no hay ninguna"));
         assert_eq!(c.history().unwrap().len(), 2);

@@ -152,3 +152,4 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 - 2026-12-05 · F1.2 hecho: la regla se aplica en toda desinstalación. Como ya no depende de si se forzó, `was_forced` se quitó (en vez de guardar un dato propio): nadie más lo usaba.
 - 2026-12-05 · F1.3 hecho: la excepción de `HKCU\Environment` vale solo para el valor `Path`.
 - 2026-12-05 · F1.4 hecho: la frase de Inicio (comprobada con una captura) y el comentario de elevation.rs.
+- 2026-12-05 · F1.5, primera parte: devolver restos, copias del registro y todo a la vez va en un hilo (mientras tanto no empieza otro cambio), y el aviso del PATH al quitarlo también. Falta la lectura de dispositivos de Arreglos y medir con respond.ps1.

@@ -21,7 +21,7 @@ use purifex_domain::ports::{
     AppInventory, Clock, Elevation, PerformanceSampler, SessionArchive, SessionFile,
     SystemInventory, UrlOpener,
 };
-use purifex_domain::quarantine::{PurgeReport, QuarantineInfo, RebootReport, RestoreReport};
+use purifex_domain::quarantine::{PurgeReport, QuarantineInfo, RebootReport};
 use purifex_domain::report::{ScanReport, Scope};
 use purifex_domain::safeguard::{BackupEntry, Started};
 use purifex_domain::scan_mode::ScanMode;
@@ -30,7 +30,7 @@ use purifex_domain::startup::StartupItem;
 
 use crate::archive::Archive;
 use crate::candidates::Candidates;
-use crate::cleaning::{Cleaning, RemovalStart, Removals};
+use crate::cleaning::{Cleaning, RemovalStart, Removals, RestoreAsk};
 use crate::disk_scan::DiskScans;
 use crate::fixer::Fixer;
 use crate::offering::Offering;
@@ -47,6 +47,7 @@ pub struct App<I, C, S, C2, F, A> {
     offering: Offering,
     disk: DiskScans,
     trace_search: TraceSearch,
+    restore_run: crate::restore_run::RestoreRun,
     uninstall_prep: crate::uninstall_prep::UninstallPrep,
     candidates: Candidates,
     opener: Option<Box<dyn UrlOpener>>,
@@ -66,7 +67,7 @@ mod contract;
 mod startup;
 mod tracing;
 
-pub use contract::{Services, TracesPolled, UninstallPolled};
+pub use contract::{RestorePolled, Services, TracesPolled, UninstallPolled};
 
 impl<I, C, S, C2, F, A> Services for App<I, C, S, C2, F, A>
 where
@@ -411,8 +412,12 @@ where
         self.cleaning.quarantine_info()
     }
 
-    fn restore_app_cleanup(&mut self, app: &str) -> Result<RestoreReport, String> {
-        self.cleaning.restore_app(app)
+    fn start_restore(&mut self, ask: &RestoreAsk) -> Result<(), String> {
+        self.begin_restore(ask)
+    }
+
+    fn poll_restore(&mut self) -> RestorePolled {
+        self.restore_run.poll(&mut self.cleaning)
     }
 
     fn backups(&self) -> Result<Vec<BackupEntry>, String> {
@@ -421,10 +426,6 @@ where
 
     fn delete_backup(&mut self, registry_copy: &str) -> Result<BackupEntry, String> {
         self.cleaning.delete_backup(registry_copy)
-    }
-
-    fn restore_backup(&mut self, registry_copy: &str) -> Result<BackupEntry, String> {
-        self.cleaning.restore_backup(registry_copy)
     }
 
     fn empty_quarantine(&mut self, confirmed: bool) -> Result<PurgeReport, String> {

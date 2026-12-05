@@ -11,6 +11,9 @@ impl Core {
     pub(super) fn apply_apps_tools(&mut self, action: Action) {
         match action {
             Action::ToggleMark(id) => self.toggle_mark(id),
+            Action::RestoreApp(app) => self.restore_asked(Some(app), None),
+            Action::RestoreAll(app, copy) => self.restore_asked(Some(app), Some(copy)),
+            Action::RestoreBackup(file) => self.restore_asked(None, Some(file)),
             Action::ClearMarks => self.model.marked.clear(),
             Action::AskUninstallMarked => self.ask_uninstall_marked(),
             Action::CloseBatch => self.model.batch = None,

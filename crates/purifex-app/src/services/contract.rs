@@ -1,5 +1,7 @@
 //! The contract: everything the window, the command line and the MCP server may ask for.
 
+use crate::cleaning::RestoreAsk;
+pub use crate::restore_run::Polled as RestorePolled;
 use purifex_domain::app_traces::Trace;
 use purifex_domain::junk::{JunkItem, JunkKind, JunkOutcome};
 use purifex_domain::monitor::InstallLog;
@@ -150,16 +152,16 @@ pub trait Services {
     fn close_process(&mut self, expected: &RunningProcess) -> Result<(), String>;
     /// Closes them. The person must have confirmed: a program may lose what it had not saved.
     fn close_programs(&mut self, query: &str) -> Result<CloseReport, String>;
-    /// Puts back every trace of the app that is still in the quarantine.
-    fn restore_app_cleanup(&mut self, app: &str) -> Result<RestoreReport, String>;
+    /// Starts putting things back from the quarantine and the copies, off the thread.
+    fn start_restore(&mut self, ask: &RestoreAsk) -> Result<(), String>;
+    /// Writes down what has gone back since the last call. It never waits.
+    fn poll_restore(&mut self) -> RestorePolled;
     /// Deletes for good what the quarantine holds; without `confirmed` it only says how much.
     fn empty_quarantine(&mut self, confirmed: bool) -> Result<PurgeReport, String>;
     /// Lets go of what has been in the quarantine for seven days.
     fn expire_quarantine(&mut self) -> Result<PurgeReport, String>;
     /// The copies of the registration taken before uninstalling, newest first.
     fn backups(&self) -> Result<Vec<BackupEntry>, String>;
-    /// Registers an app again from the copy kept in `registry_copy`.
-    fn restore_backup(&mut self, registry_copy: &str) -> Result<BackupEntry, String>;
     /// Deletes that copy (after the person confirmed).
     fn delete_backup(&mut self, registry_copy: &str) -> Result<BackupEntry, String>;
     /// Starts scanning a folder (the disk of the system when not given), in the background.

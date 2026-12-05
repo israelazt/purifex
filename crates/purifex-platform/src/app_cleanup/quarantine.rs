@@ -7,12 +7,13 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use purifex_domain::app_traces::{Trace, TraceKind};
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::cleanup_log::{CleanupEntry, ValueCopy};
 use purifex_domain::path_list::VALUE;
-use purifex_domain::ports::{CleanupStore, ALREADY_GONE};
+use purifex_domain::ports::{CleanupStore, PutBack, ALREADY_GONE};
 use purifex_domain::windows_tools::WindowsTool;
 
 use super::finder::folder_size;
@@ -61,6 +62,19 @@ impl LocalCleanup {
         fs::rename(folder, &gone).map_err(|e| io_message(&e, "no se pudo borrar la copia"))?;
         erase_later(gone);
         Ok(())
+    }
+
+    /// Tells the open programs that a `PATH` changed. A window that hangs holds the answer
+    /// back, so the window of Purifex does it on another thread.
+    fn announce_path(&self, key: &str) {
+        if !purifex_domain::path_list::is_environment(key) {
+            return;
+        }
+        if self.in_background {
+            std::thread::spawn(registry_write::announce_environment);
+        } else {
+            registry_write::announce_environment();
+        }
     }
 
     fn base(&self) -> Result<&PathBuf, String> {
@@ -165,6 +179,42 @@ fn last_part(location: &str) -> &str {
         .unwrap_or("item")
 }
 
+/// Puts back what one removal took out, from its copy. It never overwrites.
+fn put_back(entry: &CleanupEntry) -> Result<(), String> {
+    match entry.trace.kind {
+        TraceKind::Folder | TraceKind::File => {
+            let target = Path::new(&entry.trace.location);
+            if target.exists() {
+                return Err("ya hay algo en ese lugar: no se sobrescribe".into());
+            }
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            fs::rename(&entry.kept, target).map_err(|e| io_message(&e, "no se pudo devolver"))
+        }
+        TraceKind::RegistryKey => reg(&["import", &entry.kept]),
+        TraceKind::Task => tasks::put_back(&entry.trace.location, &entry.kept),
+        // Only the folder goes back: the rest of the list may have changed since.
+        TraceKind::PathEntry => {
+            let folder = entry.trace.value.as_deref();
+            path_entries::put_back(&entry.trace.location, folder.ok_or("falta la carpeta")?)
+        }
+        TraceKind::RegistryValue => {
+            let text = fs::read_to_string(&entry.kept)
+                .map_err(|e| format!("no se pudo leer la copia del valor: {e}"))?;
+            let copy = ValueCopy::from_json(&text)?;
+            if registry_write::read_value_raw(&copy.key, &copy.name).is_ok() {
+                return Err("ya hay un valor con ese nombre: no se sobrescribe".into());
+            }
+            let value = registry_write::RawValue {
+                kind: copy.kind,
+                data: copy.data()?,
+            };
+            registry_write::set_value_raw(&copy.key, &copy.name, &value).map_err(|e| e.message())
+        }
+    }
+}
+
 impl CleanupStore for LocalCleanup {
     fn remove(&mut self, trace: &Trace, seq: u64) -> Result<String, String> {
         let folder = self.base()?.join("quarantine").join(seq.to_string());
@@ -201,6 +251,7 @@ impl CleanupStore for LocalCleanup {
                     fs::write(&file, copy.to_json())
                         .map_err(|e| format!("no se pudo guardar la copia del PATH: {e}"))
                 })?;
+                self.announce_path(&trace.location);
                 Ok(file.to_string_lossy().into_owned())
             }
             TraceKind::RegistryValue => {
@@ -232,40 +283,8 @@ impl CleanupStore for LocalCleanup {
         }
     }
 
-    fn restore(&mut self, entry: &CleanupEntry) -> Result<(), String> {
-        match entry.trace.kind {
-            TraceKind::Folder | TraceKind::File => {
-                let target = Path::new(&entry.trace.location);
-                if target.exists() {
-                    return Err("ya hay algo en ese lugar: no se sobrescribe".into());
-                }
-                if let Some(parent) = target.parent() {
-                    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-                }
-                fs::rename(&entry.kept, target).map_err(|e| io_message(&e, "no se pudo devolver"))
-            }
-            TraceKind::RegistryKey => reg(&["import", &entry.kept]),
-            TraceKind::Task => tasks::put_back(&entry.trace.location, &entry.kept),
-            // Only the folder goes back: the rest of the list may have changed since.
-            TraceKind::PathEntry => {
-                let folder = entry.trace.value.as_deref();
-                path_entries::put_back(&entry.trace.location, folder.ok_or("falta la carpeta")?)
-            }
-            TraceKind::RegistryValue => {
-                let text = fs::read_to_string(&entry.kept)
-                    .map_err(|e| format!("no se pudo leer la copia del valor: {e}"))?;
-                let copy = ValueCopy::from_json(&text)?;
-                if registry_write::read_value_raw(&copy.key, &copy.name).is_ok() {
-                    return Err("ya hay un valor con ese nombre: no se sobrescribe".into());
-                }
-                let value = registry_write::RawValue {
-                    kind: copy.kind,
-                    data: copy.data()?,
-                };
-                registry_write::set_value_raw(&copy.key, &copy.name, &value)
-                    .map_err(|e| e.message())
-            }
-        }
+    fn restorer(&self) -> PutBack<CleanupEntry> {
+        Arc::new(put_back)
     }
 
     fn entries(&self) -> Result<Vec<CleanupEntry>, String> {
@@ -401,7 +420,7 @@ mod tests {
             b"partida",
             "but kept whole"
         );
-        store.restore(&entry(1, t, kept)).unwrap();
+        store.restorer()(&entry(1, t, kept)).unwrap();
         assert_eq!(
             fs::read(app_data.join("sub").join("save.dat")).unwrap(),
             b"partida"
@@ -418,7 +437,7 @@ mod tests {
         let t = trace(TraceKind::Folder, &place.to_string_lossy());
         let kept = store.remove(&t, 1).unwrap();
         fs::create_dir_all(&place).unwrap(); // something new took the place
-        let err = store.restore(&entry(1, t.clone(), kept)).unwrap_err();
+        let err = store.restorer()(&entry(1, t.clone(), kept)).unwrap_err();
         assert!(err.contains("no se sobrescribe"));
         assert!(store
             .remove(
@@ -440,7 +459,7 @@ mod tests {
         let kept = store.remove(&t, 1).unwrap();
         assert!(reg(&["query", &key]).is_err(), "the key is gone");
         assert!(Path::new(&kept).exists(), "with its copy");
-        store.restore(&entry(1, t, kept)).unwrap();
+        store.restorer()(&entry(1, t, kept)).unwrap();
         assert!(reg(&["query", &key, "/v", "Valor"]).is_ok(), "and back");
         reg(&["delete", &key, "/f"]).unwrap();
         let _ = fs::remove_dir_all(&work);
@@ -462,7 +481,7 @@ mod tests {
         let removed = store.remove(&t, 1);
         let gone = reg(&["query", &key]).is_err();
         let back = removed.as_ref().map(|kept| {
-            store.restore(&entry(1, t.clone(), kept.clone()))?;
+            store.restorer()(&entry(1, t.clone(), kept.clone()))?;
             reg(&["query", &key, "/v", "DisplayName"])
         });
         let _ = reg(&["delete", &key, "/f"]);
@@ -551,7 +570,7 @@ mod tests {
                 Err(registry_write::RegError::NotFound)
             );
             assert!(kept.ends_with("valor.json"));
-            store.restore(&entry(seq as u64 + 1, t, kept)).unwrap();
+            store.restorer()(&entry(seq as u64 + 1, t, kept)).unwrap();
             let back = read_value_raw(&key, name).unwrap();
             assert_eq!((back.kind, &back.data), (*kind, data), "{name}");
         }
@@ -583,7 +602,7 @@ mod tests {
             },
         )
         .unwrap();
-        let err = store.restore(&entry(1, t, kept)).unwrap_err();
+        let err = store.restorer()(&entry(1, t, kept)).unwrap_err();
         assert!(err.contains("no se sobrescribe"));
         let no_name = trace(TraceKind::RegistryValue, &key);
         assert!(store.remove(&no_name, 3).is_err());

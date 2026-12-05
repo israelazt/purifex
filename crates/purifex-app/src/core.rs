@@ -22,6 +22,7 @@ mod monitoring;
 mod preparing;
 mod reading;
 mod removing;
+mod restoring;
 mod startup;
 mod watching;
 
@@ -82,6 +83,9 @@ impl Core {
     }
 
     pub fn apply(&mut self, action: Action) {
+        if self.waits_for_restore(&action) {
+            return;
+        }
         match action {
             Action::Go(page) => self.go(page),
             Action::Rescan => self.rescan(),
@@ -102,7 +106,6 @@ impl Core {
             Action::OpenTraces => self.open_traces(),
             Action::CloseTraces => self.close_traces(),
             Action::AskEmptyQuarantine => self.ask(Confirm::EmptyQuarantine),
-            Action::RestoreApp(app) => self.apps_restored(&app),
             Action::AskRestartAsAdmin(name) => self.ask(Confirm::RestartAsAdmin(name)),
             Action::AskDeleteAtReboot(name) => self.ask(Confirm::DeleteAtReboot(name)),
             Action::SetAppFilter(filter) => self.app_list_chosen(|m| m.app_filter = filter),
@@ -117,14 +120,12 @@ impl Core {
             Action::OpenRegistryKey(id) => self.open_app_registry_key(&id),
             Action::OpenWebsite(url) => self.open_app_website(&url),
             Action::AskDeleteBackup(copy) => self.ask(Confirm::DeleteBackup(copy)),
-            Action::RestoreAll(app, copy) => self.everything_restored(&app, &copy),
             Action::AskCloseProcesses(name) => self.ask(Confirm::CloseProcesses(name)),
             Action::SetScanMode(mode) => self.scan_mode_set(mode),
             Action::FindTraces(name) => self.find_traces(name),
             Action::RefreshApps => self.refresh_apps(),
             Action::StopWaiting => self.stop_waiting(),
             Action::DismissLeftovers => self.leftovers_dismissed(),
-            Action::RestoreBackup(file) => self.backup_restored(&file),
             Action::SetFilter(filter) => self.model.filter = filter,
             Action::SetQuery(query) => self.model.query = query,
             Action::SelectSession(id) => self.select_session(id),
@@ -232,7 +233,8 @@ impl Core {
             | self.poll_preparing()
             | self.check_watch()
             | self.poll_traces()
-            | self.remove_some();
+            | self.remove_some()
+            | self.poll_restore();
         if !self.missing() {
             // Only work in the background is going: nothing to read, nothing blocks.
             self.pending = self.still_polling();
@@ -292,6 +294,16 @@ mod tests {
             c.tick();
             std::thread::yield_now();
         }
+    }
+
+    /// Ticks until everything asked for has gone back.
+    fn restored(c: &mut Core) {
+        let end = Instant::now() + Duration::from_secs(5);
+        while c.model().restoring.is_some() && Instant::now() < end {
+            c.tick();
+            std::thread::yield_now();
+        }
+        assert!(c.model().restoring.is_none(), "it never finished");
     }
 
     /// Ticks until the uninstaller was started (the preparation runs on its own thread).
@@ -748,7 +760,8 @@ mod tests {
             .unwrap();
         assert_eq!((latest.app.as_str(), latest.items), ("Discord", 2));
         core.apply(Action::RestoreApp("Discord".into()));
-        assert_eq!(log.borrow().restored.len(), 2);
+        restored(&mut core);
+        assert_eq!(log.borrow().restored.lock().unwrap().len(), 2);
         let said = core.model().message.as_deref().unwrap();
         assert!(
             said.contains("Se devolvieron 2 restos de Discord"),
@@ -763,10 +776,32 @@ mod tests {
     }
 
     #[test]
+    fn a_slow_putting_back_leaves_the_window_free_and_nothing_else_changes_meanwhile() {
+        let AppsFixture { mut core, log, .. } =
+            apps_page_holding(vec![removal(1, 1), removal(2, 2)]);
+        log.borrow_mut().restore_delay_ms = 200;
+        let began = Instant::now();
+        core.apply(Action::RestoreApp("Discord".into()));
+        assert!(began.elapsed() < Duration::from_millis(50), "never waits");
+        assert_eq!(core.model().restoring.as_deref(), Some("Discord"));
+        core.apply(Action::RestoreApp("Discord".into()));
+        assert!(core.model().error.as_deref().unwrap().contains("Espera"));
+        let mut longest = Duration::ZERO;
+        while core.model().restoring.is_some() && began.elapsed() < Duration::from_secs(5) {
+            let tick = Instant::now();
+            core.tick();
+            longest = longest.max(tick.elapsed());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(longest < Duration::from_millis(50), "{longest:?}");
+        assert_eq!(log.borrow().restored.lock().unwrap().len(), 2);
+    }
+
+    #[test]
     fn putting_back_an_app_that_the_quarantine_does_not_hold_is_said_and_changes_nothing() {
         let AppsFixture { mut core, log, .. } = apps_page_holding(vec![removal(1, 1)]);
         core.apply(Action::RestoreApp("Otra".into()));
-        assert!(log.borrow().restored.is_empty());
+        assert!(log.borrow().restored.lock().unwrap().is_empty());
         assert!(core
             .model()
             .error
@@ -1858,7 +1893,8 @@ mod tests {
         // Everything at once: the registration comes back even if there is nothing to put back
         // from the quarantine, and the message says both.
         c.apply(Action::RestoreAll("OBS Studio".into(), "obs.reg".into()));
-        assert_eq!(*backups.restored.borrow(), ["OBS Studio"]);
+        restored(&mut c);
+        assert_eq!(*backups.restored.lock().unwrap(), ["OBS Studio"]);
         let said = c.model().message.clone().unwrap();
         assert!(said.contains("registrada otra vez"), "{said}");
         // Deleting asks first, and saying no keeps the copy.

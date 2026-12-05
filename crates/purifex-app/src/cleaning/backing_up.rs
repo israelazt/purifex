@@ -2,7 +2,7 @@
 //! afterwards, and imported again when the person wants the app registered back.
 
 use purifex_domain::apps::InstalledApp;
-use purifex_domain::ports::Backups;
+use purifex_domain::ports::{Backups, PutBack};
 use purifex_domain::safeguard::BackupEntry;
 
 use super::Cleaning;
@@ -64,8 +64,11 @@ impl Cleaning {
         Ok(entry)
     }
 
-    /// Registers the app again from the copy taken before its uninstaller ran.
-    pub fn restore_backup(&self, registry_copy: &str) -> Result<BackupEntry, String> {
+    /// A copy of the list and what registers the app again from it.
+    pub(super) fn copy_to_restore(
+        &self,
+        registry_copy: &str,
+    ) -> Result<(BackupEntry, PutBack<BackupEntry>), String> {
         let backups = self
             .backups
             .as_ref()
@@ -75,7 +78,6 @@ impl Cleaning {
             .into_iter()
             .rfind(|e| e.registry_copy == registry_copy)
             .ok_or("esa copia no está en la lista")?;
-        backups.restore(&entry)?;
-        Ok(entry)
+        Ok((entry, backups.restorer()))
     }
 }

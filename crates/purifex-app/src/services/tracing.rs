@@ -2,6 +2,7 @@
 //! the removal in slices.
 
 use super::*;
+use crate::cleaning::RestoreAsk;
 use crate::trace_search::Polled;
 
 impl<I, C, S, C2, F, A> App<I, C, S, C2, F, A> {
@@ -44,6 +45,11 @@ impl<I, C, S, C2, F, A> App<I, C, S, C2, F, A> {
                     .map(Box::new),
             ),
         }
+    }
+
+    pub(super) fn begin_restore(&mut self, ask: &RestoreAsk) -> Result<(), String> {
+        let job = self.cleaning.prepare_restore(ask)?;
+        self.restore_run.start(job)
     }
 
     pub(super) fn start_removal(&mut self, query: &str) -> Result<RemovalStart, String> {

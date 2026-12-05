@@ -59,15 +59,11 @@ fn write(key: &str, kind: u32, list: &str) -> Result<(), String> {
         .chain(std::iter::once(0))
         .flat_map(u16::to_le_bytes)
         .collect();
-    registry_write::set_value_raw(key, VALUE, &RawValue { kind, data }).map_err(|e| e.message())?;
-    if path_list::is_environment(key) {
-        registry_write::announce_environment();
-    }
-    Ok(())
+    registry_write::set_value_raw(key, VALUE, &RawValue { kind, data }).map_err(|e| e.message())
 }
 
 /// Takes `entry` out of the list of the key. `keep` is given the whole list as it was before
-/// anything is touched, to save it.
+/// anything is touched, to save it. Telling the open programs is the caller's.
 pub fn take_out(
     key: &str,
     entry: &str,
@@ -83,7 +79,11 @@ pub fn take_out(
 pub fn put_back(key: &str, entry: &str) -> Result<(), String> {
     let (raw, list) = read(key)?;
     let whole = path_list::with(&list, entry).ok_or("esa carpeta ya está en el PATH")?;
-    write(key, raw.kind, &whole)
+    write(key, raw.kind, &whole)?;
+    if path_list::is_environment(key) {
+        registry_write::announce_environment();
+    }
+    Ok(())
 }
 
 #[cfg(test)]

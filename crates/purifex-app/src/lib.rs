@@ -22,6 +22,7 @@ pub mod offering;
 pub mod outcome;
 mod outcome_lists;
 pub mod recorder;
+pub mod restore_run;
 pub mod scanner;
 pub mod services;
 #[cfg(test)]

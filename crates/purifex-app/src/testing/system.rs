@@ -52,7 +52,7 @@ pub struct FakeBackups {
     pub fails: bool,
     pub saved: Rc<RefCell<Vec<String>>>,
     pub entries: Rc<RefCell<Vec<purifex_domain::safeguard::BackupEntry>>>,
-    pub restored: Rc<RefCell<Vec<String>>>,
+    pub restored: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
 }
 
 impl purifex_domain::ports::Backups for FakeBackups {
@@ -70,9 +70,12 @@ impl purifex_domain::ports::Backups for FakeBackups {
     fn entries(&self) -> Result<Vec<purifex_domain::safeguard::BackupEntry>, String> {
         Ok(self.entries.borrow().clone())
     }
-    fn restore(&self, entry: &purifex_domain::safeguard::BackupEntry) -> Result<(), String> {
-        self.restored.borrow_mut().push(entry.app.clone());
-        Ok(())
+    fn restorer(&self) -> purifex_domain::ports::PutBack<purifex_domain::safeguard::BackupEntry> {
+        let restored = self.restored.clone();
+        std::sync::Arc::new(move |entry| {
+            restored.lock().unwrap().push(entry.app.clone());
+            Ok(())
+        })
     }
     fn delete(&self, entry: &purifex_domain::safeguard::BackupEntry) -> Result<(), String> {
         self.entries.borrow_mut().retain(|e| e != entry);

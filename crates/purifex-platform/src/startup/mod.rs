@@ -211,7 +211,7 @@ mod real {
             state: CleanupState::Removed,
             ..Default::default()
         };
-        store.restore(&record).unwrap();
+        store.restorer()(&record).unwrap();
         let back = find(&name).expect("put back");
         assert_eq!(back.command, item.command, "same command as before");
         drop(entry);

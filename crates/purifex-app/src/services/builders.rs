@@ -15,6 +15,7 @@ impl<I, C, S, C2, F, A> App<I, C, S, C2, F, A> {
             offering: Offering::default(),
             disk: Default::default(),
             trace_search: Default::default(),
+            restore_run: Default::default(),
             uninstall_prep: Default::default(),
             candidates: Candidates::default(),
             opener: None,

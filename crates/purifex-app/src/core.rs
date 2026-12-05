@@ -14,6 +14,7 @@ use crate::services::Services;
 mod actions;
 mod apps;
 mod batch;
+mod closing;
 mod disk;
 mod fixing;
 mod hunting;
@@ -25,6 +26,8 @@ mod removing;
 mod restoring;
 mod startup;
 mod watching;
+
+pub use closing::CLOSE_LIMIT;
 
 pub struct Core {
     services: Box<dyn Services>,
@@ -1652,6 +1655,103 @@ mod tests {
         assert_eq!(points.asked.lock().unwrap().len(), 1);
         assert_eq!(log.borrow().launched, ["OBS Studio"]);
         assert!(c.model().waiting);
+    }
+
+    #[test]
+    fn closing_while_an_uninstall_is_prepared_ends_at_once_and_starts_nothing() {
+        use crate::testing::{CleanLog, FakeCleaning, FakeFinder, FakeRestorePoints};
+        let installed = crate::testing::FakeApps::default();
+        installed.0.borrow_mut().push(fake_app("OBS Studio"));
+        let log = std::rc::Rc::new(std::cell::RefCell::new(CleanLog::default()));
+        let cleaning = crate::Cleaning::new(
+            Box::new(FakeFinder(vec![])),
+            Box::new(FakeCleaning(log.clone())),
+            Box::new(FakeCleaning(log.clone())),
+        )
+        .with_restore_points(Box::new(FakeRestorePoints {
+            takes_ms: 20_000,
+            ..Default::default()
+        }));
+        let mut c = core_over(installed, cleaning);
+        settle(&mut c);
+        c.apply(Action::Go(Page::Apps));
+        settle(&mut c);
+        c.apply(Action::AskUninstall("HKLM64:OBS Studio".into()));
+        c.apply(Action::Confirm);
+        assert!(c.model().preparing.is_some());
+        let began = Instant::now();
+        c.close();
+        assert!(began.elapsed() < Duration::from_secs(1));
+        let log = log.borrow();
+        assert!(log.launched.is_empty() && log.entries.is_empty());
+    }
+
+    /// A removal of five folders under way, each taking `each_ms`.
+    fn removing_slowly(
+        each_ms: u64,
+    ) -> (
+        Core,
+        std::rc::Rc<std::cell::RefCell<crate::testing::CleanLog>>,
+    ) {
+        use purifex_domain::app_traces::{Candidate, TraceKind};
+        let found: Vec<Candidate> = [
+            "ProgramData",
+            "Users\\u\\AppData\\Roaming",
+            "Users\\u\\AppData\\Local",
+        ]
+        .map(|place| Candidate {
+            kind: TraceKind::Folder,
+            location: format!(r"C:\{place}\OBS Studio"),
+            bytes: 10,
+            ..Default::default()
+        })
+        .to_vec();
+        let installed = crate::testing::FakeApps::default();
+        let (mut c, log) =
+            core_finding(&installed, crate::testing::FakeProcesses::default(), found);
+        settle(&mut c);
+        c.apply(Action::Go(Page::Apps));
+        settle(&mut c);
+        c.apply(Action::FindTraces("OBS Studio".into()));
+        settle(&mut c);
+        log.borrow_mut().remove_delay_ms = each_ms;
+        c.apply(Action::CleanChecked("OBS Studio".into()));
+        assert!(c.model().removing.is_some());
+        (c, log)
+    }
+
+    #[test]
+    fn closing_during_a_removal_finishes_it_and_the_log_says_what_was_moved() {
+        let (mut c, log) = removing_slowly(60);
+        c.close();
+        assert!(c.model().removing.is_none());
+        let log = log.borrow();
+        assert!(!log.removed.is_empty());
+        assert_eq!(log.entries.len(), log.removed.len());
+    }
+
+    #[test]
+    fn closing_never_waits_past_its_limit_and_what_was_moved_is_still_in_the_log() {
+        let (mut c, log) = removing_slowly(200);
+        let began = Instant::now();
+        c.close_within(Duration::from_millis(100));
+        assert!(began.elapsed() < Duration::from_secs(1));
+        assert!(c.removing.is_none());
+        let log = log.borrow();
+        assert!(log.removed.len() < 3, "{:?}", log.removed);
+        assert_eq!(log.entries.len(), log.removed.len());
+    }
+
+    #[test]
+    fn closing_while_putting_back_writes_down_what_went_back() {
+        let AppsFixture { mut core, log, .. } =
+            apps_page_holding(vec![removal(1, 1), removal(2, 2)]);
+        log.borrow_mut().restore_delay_ms = 100;
+        core.apply(Action::RestoreApp("Discord".into()));
+        core.close();
+        let log = log.borrow();
+        assert_eq!(log.restored.lock().unwrap().len(), 2);
+        assert_eq!(log.entries.len(), 4, "both are written down as put back");
     }
 
     /// A finder that takes the given milliseconds for each of the four parts of the search.

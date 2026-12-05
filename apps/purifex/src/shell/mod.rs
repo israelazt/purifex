@@ -92,7 +92,11 @@ pub fn run(services: Box<dyn Services>, options: UiOptions) -> Result<(), String
     }
     match options.screenshot {
         Some(shot) => save(&mut handler, &shot),
-        None => purifex_platform::run_window("Purifex", 1440.0, 900.0, &mut handler),
+        None => {
+            let shown = purifex_platform::run_window("Purifex", 1440.0, 900.0, &mut handler);
+            handler.core.close();
+            shown
+        }
     }
 }
 

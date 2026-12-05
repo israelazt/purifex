@@ -61,6 +61,10 @@ F5 puede empezar en cuanto F4 esté subido; no espera a nada más.
   comprobación: bajo carga, la tarea recién creada puede tardar en listarse. *Hecho cuando* la
   causa está comprobada y diez comprobaciones seguidas pasan.
 
+- **F1.8** (visto en la captura de Arreglos) El título largo de un arreglo se monta sobre la
+  etiqueta «Listo para aplicar». *Hecho cuando* una captura con nombres de dispositivo largos los
+  muestra separados. Conviene hacerlo con F2.4, que toca esos textos.
+
 **Pausa de revisión (Opus):** el diff de F1 entero, con lupa en F1.1 y F1.2.
 
 ## F2 · Bluetooth, hecho pero sin ofrecerse (Sonnet)
@@ -154,3 +158,4 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 - 2026-12-05 · F1.4 hecho: la frase de Inicio (comprobada con una captura) y el comentario de elevation.rs.
 - 2026-12-05 · F1.5, primera parte: devolver restos, copias del registro y todo a la vez va en un hilo (mientras tanto no empieza otro cambio), y el aviso del PATH al quitarlo también. Falta la lectura de dispositivos de Arreglos y medir con respond.ps1.
 - 2026-12-05 · F1.5, segunda parte: la página Arreglos lee los dispositivos en un hilo. Ninguna prueba de Core con dobles lentos pasa de 50 ms por tick. Falta medir con respond.ps1 en la ventana real.
+- 2026-12-05 · F1.6 hecho: al cerrar la ventana se descarta la preparación (su desinstalador no se había abierto) y se termina el borrado o la devolución en marcha durante 5 s como mucho; lo movido queda siempre anotado. Pendiente: si algo se corta por el límite, al reabrir no se dice todavía (los restos que quedan se vuelven a encontrar al buscar), y la salida del proceso real en menos de 10 s se ve en F3.1.

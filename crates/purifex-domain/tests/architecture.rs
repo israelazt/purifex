@@ -167,7 +167,11 @@ fn before_the_tests_module(text: &str) -> &str {
     while let Some(found) = text[from..].find("#[cfg(test)]") {
         let at = from + found;
         let after = text[at + "#[cfg(test)]".len()..].trim_start();
-        if after.starts_with("mod tests") {
+        // `mod tests;` only declares a file of tests: the production code goes on below.
+        let opens = after
+            .strip_prefix("mod tests")
+            .is_some_and(|rest| rest.trim_start().starts_with('{'));
+        if opens {
             return &text[..at];
         }
         from = at + 1;
@@ -248,6 +252,11 @@ fn c() {}
     assert!(production.contains("fn b()"));
     assert!(!production.contains("fn c()"));
     assert_eq!(before_the_tests_module("fn only() {}"), "fn only() {}");
+    let declared = "#[cfg(test)]
+mod tests;
+fn after() {}
+";
+    assert!(before_the_tests_module(declared).contains("fn after()"));
 }
 
 #[test]

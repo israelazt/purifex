@@ -107,12 +107,16 @@ impl Core {
             app: name.to_string(),
             items: done.in_use.len(),
         });
+        let all_dealt_with = done.failed.is_empty() && failure.is_none();
         if done.removed.is_empty() {
-            return self.nothing_removed(name, done, failure);
+            return match all_dealt_with && !done.gone.is_empty() {
+                true => self.already_gone(name),
+                false => self.nothing_removed(name, done, failure),
+            };
         }
         let listed = self.model.traces.as_ref().map(|r| r.listed().len());
         // With every trace listed gone, there is nothing left to offer a search for.
-        if listed == Some(done.removed.len()) {
+        if listed == Some(done.removed.len() + done.gone.len()) {
             self.model.uninstalled = None;
         }
         (self.model.traces_open, self.model.unchecked) = (false, Vec::new());
@@ -126,6 +130,19 @@ impl Core {
         );
         (self.model.traces, self.model.apps) = (None, None);
         self.model.error = failure;
+        self.expect_reading();
+    }
+
+    /// Everything chosen had already gone (an installer that was still finishing): there is
+    /// nothing left to offer.
+    fn already_gone(&mut self, name: &str) {
+        self.leftovers_dismissed();
+        self.model.wizard = None;
+        self.model.error = None;
+        self.model.message = Some(format!(
+            "Lo que quedaba de {name} ya no está: no había nada que quitar."
+        ));
+        self.model.apps = None;
         self.expect_reading();
     }
 

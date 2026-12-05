@@ -12,7 +12,7 @@ use std::process::Command;
 use purifex_domain::app_traces::{Trace, TraceKind};
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::cleanup_log::{CleanupEntry, ValueCopy};
-use purifex_domain::ports::CleanupStore;
+use purifex_domain::ports::{CleanupStore, ALREADY_GONE};
 
 use super::finder::folder_size;
 
@@ -125,7 +125,7 @@ impl CleanupStore for LocalCleanup {
             TraceKind::Folder | TraceKind::File => {
                 let from = Path::new(&trace.location);
                 if !from.exists() {
-                    return Err("ya no existe".into());
+                    return Err(ALREADY_GONE.into());
                 }
                 let kept = folder.join(last_part(&trace.location));
                 fs::rename(from, &kept)

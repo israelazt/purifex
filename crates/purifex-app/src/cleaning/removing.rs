@@ -4,6 +4,7 @@ use purifex_domain::app_traces::Trace;
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::cleanup_log::{next_seq, CleanupEntry, CleanupState};
 use purifex_domain::date::Date;
+use purifex_domain::ports::ALREADY_GONE;
 
 use super::{Cleaning, Removals};
 
@@ -59,6 +60,7 @@ impl Cleaning {
                 start.log.push(entry.clone());
                 done.removed.push(entry);
             }
+            Err(why) if why == ALREADY_GONE => done.gone.push(trace.clone()),
             Err(why) => {
                 if store.is_locked(trace) {
                     done.in_use.push(trace.clone());

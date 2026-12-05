@@ -147,10 +147,14 @@ pub trait Uninstaller {
     ) -> Result<std::sync::Arc<dyn Running>, String>;
 }
 
+/// What a removal answers for a trace that someone else already took away.
+pub const ALREADY_GONE: &str = "ya no existe";
+
 /// Takes traces out of their place into a quarantine that can give them back, and
 /// keeps the log of what it did.
 pub trait CleanupStore {
-    /// Moves the trace to the quarantine; returns where it is kept.
+    /// Moves the trace to the quarantine; returns where it is kept. One that is no longer
+    /// there answers `ALREADY_GONE`.
     fn remove(&mut self, trace: &crate::app_traces::Trace, seq: u64) -> Result<String, String>;
     /// Whether a program has the file, or a file inside the folder, open right now. It is what
     /// tells "in use" (it can wait for the next restart) from the other reasons not to remove.

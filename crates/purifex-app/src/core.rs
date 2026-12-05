@@ -1164,6 +1164,28 @@ mod tests {
     }
 
     #[test]
+    fn traces_that_are_already_gone_when_removed_are_not_a_failure() {
+        let AppsFixture {
+            mut core,
+            installed,
+            log,
+        } = apps_page();
+        core.apply(Action::FindTraces("Discord".into()));
+        settle(&mut core);
+        let found = core.model().traces.as_ref().unwrap().proposed[0]
+            .location
+            .clone();
+        log.borrow_mut().vanished.push(found);
+        installed.0.borrow_mut().clear();
+        core.apply(Action::CleanChecked("Discord".into()));
+        settle(&mut core);
+        let model = core.model();
+        assert!(model.error.is_none(), "{:?}", model.error);
+        assert!(model.uninstalled.is_none() && model.wizard.is_none());
+        assert!(model.message.as_deref().unwrap().contains("ya no está"));
+    }
+
+    #[test]
     fn once_the_uninstaller_has_finished_the_traces_go_to_the_quarantine() {
         let AppsFixture {
             mut core,

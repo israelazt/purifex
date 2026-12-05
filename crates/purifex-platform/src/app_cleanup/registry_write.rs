@@ -32,7 +32,7 @@ pub enum RegError {
 impl RegError {
     pub fn message(self) -> String {
         match self {
-            RegError::NotFound => "ya no existe".into(),
+            RegError::NotFound => purifex_domain::ports::ALREADY_GONE.into(),
             RegError::Denied => "requiere administrador".into(),
             RegError::Refused => "lugar o tamaño no permitido".into(),
             RegError::Other(code) => format!("error del registro {code}"),

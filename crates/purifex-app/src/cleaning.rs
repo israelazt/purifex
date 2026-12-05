@@ -63,6 +63,8 @@ pub struct Removals {
     pub failed: Vec<(Trace, String)>,
     /// The ones that failed because a program has them open.
     pub in_use: Vec<Trace>,
+    /// The ones that were no longer there: nothing to do, and nothing went wrong.
+    pub gone: Vec<Trace>,
 }
 
 /// With a selection only those places go, and only if the rules still propose them: what

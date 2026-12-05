@@ -325,6 +325,8 @@ pub struct CleanLog {
     pub remembered: Vec<purifex_domain::apps::InstalledApp>,
     /// Locations that refuse to be removed (in use).
     pub stuck: Vec<String>,
+    /// Locations that are no longer there when their removal is tried.
+    pub vanished: Vec<String>,
     /// What was handed to Windows to be deleted at the next restart.
     pub scheduled: Vec<String>,
     /// Whether that is refused (no administrator).
@@ -359,6 +361,9 @@ impl purifex_domain::ports::CleanupStore for FakeCleaning {
         trace: &purifex_domain::app_traces::Trace,
         seq: u64,
     ) -> Result<String, String> {
+        if self.0.borrow().vanished.contains(&trace.location) {
+            return Err(purifex_domain::ports::ALREADY_GONE.to_string());
+        }
         let mut log = self.0.borrow_mut();
         std::thread::sleep(std::time::Duration::from_millis(log.remove_delay_ms));
         if log.stuck.contains(&trace.location) {

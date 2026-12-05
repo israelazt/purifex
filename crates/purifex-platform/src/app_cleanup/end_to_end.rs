@@ -102,11 +102,20 @@ impl Drop for Scene {
     }
 }
 
-/// What the finder and the rules propose for the app of the scene.
-fn proposed(scene: &Scene) -> Vec<Trace> {
+/// What the finder and the rules propose for the app of the scene, and what to say if
+/// something is missing: what could not be read, and the tasks the finder did see.
+fn proposed(scene: &Scene) -> (Vec<Trace>, String) {
     let app = scene.app();
     let found = WindowsTraceFinder.search(&app).unwrap();
-    propose_with(&app, &[], &found.seeds, &found.candidates)
+    let tasks: Vec<&str> = found
+        .candidates
+        .iter()
+        .filter(|c| c.kind == TraceKind::Task)
+        .map(|c| c.location.as_str())
+        .collect();
+    let seen = format!("not read: {:?}; tasks found: {tasks:?}", found.not_read);
+    let traces = propose_with(&app, &[], &found.seeds, &found.candidates);
+    (traces, seen)
 }
 
 /// Takes each trace out to the quarantine, as `Cleaning` does, and keeps what it logged.
@@ -128,11 +137,14 @@ fn take_out(store: &mut LocalCleanup, app: &str, traces: &[&Trace]) -> Vec<Clean
 #[test]
 fn an_uninstalled_app_leaves_a_folder_a_task_and_a_startup_entry_that_go_out_and_come_back() {
     let Some(scene) = Scene::make() else { return };
-    let traces = proposed(&scene);
-    let of = |kind: TraceKind| traces.iter().find(|t| t.kind == kind);
-    let folder = of(TraceKind::Folder).expect("the folder");
-    let task = of(TraceKind::Task).expect("the task");
-    let startup = of(TraceKind::RegistryValue).expect("the startup entry");
+    let (traces, seen) = proposed(&scene);
+    let of = |kind: TraceKind, what: &str| {
+        let found = traces.iter().find(|t| t.kind == kind);
+        found.unwrap_or_else(|| panic!("{what} is not proposed; {seen}"))
+    };
+    let folder = of(TraceKind::Folder, "the folder");
+    let task = of(TraceKind::Task, "the task");
+    let startup = of(TraceKind::RegistryValue, "the startup entry");
     assert_eq!(task.evidence, Evidence::TaskAction);
     assert_eq!(startup.evidence, Evidence::PathReference);
     assert_eq!(startup.value.as_deref(), Some(scene.name.as_str()));

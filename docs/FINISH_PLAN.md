@@ -164,6 +164,10 @@ están en ese plan, en su bloque 4.
 - **F1.24** (baja, visto al hacer F1.14) Los sitios que no se pudieron leer solo se dicen en la
   ventana de restos. El panel de «ya se desinstaló» puede decir «No se encontraron restos», y
   `purifex apps traces` sin `--json` no los nombra. *Hecho cuando* los dos los dicen.
+- **F1.25** (menor, visto al reproducir F1.7) La prueba
+  `in_the_window_a_purge_leaves_the_quarantine_at_once_and_is_erased_apart` falló una vez: soltar
+  la copia dio «El sistema no puede encontrar la ruta especificada» (os error 3). Causa sin
+  mirar. *Hecho cuando* se sabe por qué y la prueba (o `discard`) no puede fallar así.
 
 Visto y correcto: quitar `was_forced` (F1.2). Su único uso era decidir si se aplicaba la regla,
 y la regla ahora vale siempre, así que guardar ese dato no serviría de nada. La excepción
@@ -285,3 +289,5 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 - 2026-12-05 · F1.19 hecho: las guardas solo cortan en `mod tests {`; `domain/disk/category.rs` y `platform/disk/mod.rs` se leen enteros y todo sigue en verde.
 - 2026-12-05 · F1.20 hecho: un nombre de programa o DLL sin ruta en `w!`, `h!` o `HSTRING::from` (también con `r"…"`) hace fallar la guarda en cualquier archivo, también en los de la lista. Probado a mano con un `w!("cmd.exe")` en `regedit.rs`.
 - 2026-12-05 · F1.7 volvió a fallar al subir F1.20 (`the task`, la primera ejecución de la comprobación). La espera de F1.14 pasó, así que el Programador sí listaba la tarea: el fallo está en la lectura que hace la búsqueda o en la propuesta. El mensaje de la prueba no decía lo que no se pudo leer: se completa aparte.
+- 2026-12-05 · F1.14, completada: el fallo de la prueba de punta a punta dice ahora lo que no se pudo leer y las tareas que sí se vieron.
+- 2026-12-05 · F1.7, **causa encontrada** (reproducida en la ejecución 7 de las pruebas de `platform` repetidas): `schtasks /query /xml` falla entero con «El sistema no puede encontrar el archivo especificado» cuando una tarea se borra mientras la lista (otras pruebas crean y borran tareas a la vez), y la búsqueda se quedaba sin tareas. En el producto, desde F1.14 se dice. Falta el arreglo (propuesta: repetir la consulta una o dos veces antes de darla por fallida); no está hecho porque F1.7 no entraba en este encargo.

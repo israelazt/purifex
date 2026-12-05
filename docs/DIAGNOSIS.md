@@ -136,6 +136,45 @@ con `CreateProcess` (programa + argumentos, como Configuración) hace que `&` ll
 programa (PowerShell lo interpretará, como en Windows) sin que `cmd` encadene nada. Junto con G2
 (las de `HKCU`, sin elevar) cierra las dos cosas.
 
+### Permisos: la ventana se cierra y se abre, y aparece una consola negra
+
+**Lo que vio el autor:** al desinstalar, la ventana se cierra y se vuelve a abrir, y durante menos
+de un segundo se ve una ventana negra.
+
+**Leído en el código:**
+
+- Ninguno de los dos programas tiene manifiesto, así que Windows los arranca sin permisos.
+  Al confirmar una desinstalación sin permisos, `uninstall_confirmed`
+  (`core/preparing.rs`) llama a `restart_elevated`: Windows pide permiso, la ventana se cierra y
+  se abre otra elevada con `ui --uninstall "<id>"`, que sigue sola (`resume_uninstall`). Lo mismo
+  pasa al forzar una app de todo el equipo y con «Reiniciar como administrador». Desde ahí,
+  esa ventana ya no se reinicia. Lo que se estaba viendo (desplazamiento, filtros) se pierde.
+- El reinicio abre el mismo programa que corría (`current_exe()` en `elevation.rs`). Si era
+  `purifex.exe`, que es de consola, Windows le crea una consola nueva y la muestra hasta que
+  `close_own_console` (`program.rs:127`) la cierra: esa es la ventana negra. Los registros de
+  Windows muestran que esta tarde se lanzó `…\Programs\Purifex\purifex.exe` y
+  `target\release\purifex.exe`, no el acceso directo. Los procesos hijos (`cmd`, `reg`,
+  `schtasks`) se lanzan con `CREATE_NO_WINDOW`, así que no son la causa (comprobado en todos los
+  `Command::new` de producción).
+- El acceso directo de Fexarium abre `purifexw.exe` (comprobado), que se reiniciaría a sí mismo
+  sin consola. **Sin verificar** en la ventana: es R3.3.
+- Este camino de reinicio por `purifex.exe` es también el que causó el fallo de los manejadores
+  de la consola (`188d715`).
+
+**Formas de tener permisos, valoradas:**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| 1. Clic derecho, «Ejecutar como administrador» | Ya funciona: con permisos desde el principio no hay reinicio ni consola | Hay que acordarse cada vez |
+| 2. Manifiesto `requireAdministrator` solo en `purifexw.exe` (`purifex.exe` sigue sin pedir, por la comprobación `--version` de Fexarium y la terminal) | Poco trabajo (un `build.rs`); se acaban el reinicio y el parpadeo | El aviso de Windows sale en cada apertura, también para ver el disco; todo corre elevado, también las desinstalaciones de `HKCU` (G2 siempre); Windows no deja arrastrar archivos desde el Explorador a una ventana elevada |
+| 3. Acceso directo de Fexarium marcado «como administrador» | Lo mismo que la 2, solo desde el acceso | Fexarium no lo soporta hoy en `fexarium.json`; sin ventaja sobre la 2 |
+| 4. **Ventana sin permisos + auxiliar elevado** | La ventana nunca se reinicia; el aviso sale solo cuando se cambia algo del equipo; las apps de `HKCU` se desinstalan sin permisos (resuelve G2); encaja en la arquitectura (otro adaptador detrás de los mismos puertos) | Más trabajo: órdenes y resultados entre dos procesos; para no pedir permiso en cada desinstalación, el auxiliar vive lo que dure la sesión |
+| No: tarea programada «con los privilegios más altos» para saltarse el aviso | — | Es el truco habitual para esquivar UAC; en un programa que borra es un agujero |
+
+**Recomendación:** hoy, la opción 1. En la 0.1.1, que el reinicio abra siempre `purifexw.exe`
+(P1.5). Después, la opción 4 (P2.7). Si se quiere algo intermedio rápido, la opción 2 sirve, pero
+solo después de P2.1.
+
 ## 3. Los cuatro arreglos sin publicar
 
 | Commit | Revisión | Veredicto |
@@ -150,8 +189,8 @@ programa (PowerShell lo interpretará, como en Windows) sin que `cmd` encadene n
 - **Quitar ya la 0.1.0 del catálogo de Fexarium.** Su recorrido principal no funciona (ningún
   desinstalador arranca tras pedir permisos) y crea un punto de restauración por intento.
 - **No publicar la 0.1.1 solo con los cuatro arreglos.** Publicarla cuando lleve también P1.1
-  (un punto por sesión), P1.2 (cabecera honesta) y P1.3 (forzar no se lleva carpetas grandes
-  marcadas), y haya pasado la prueba de punta a punta de P0.4. Los cuatro commits pueden subirse a
+  (un punto por sesión), P1.2 (cabecera honesta), P1.3 (forzar no se lleva carpetas grandes
+  marcadas), P1.4 (el `PATH`) y P1.5 (reinicio sin consola), y haya pasado la prueba de punta a punta de P0.4. Los cuatro commits pueden subirse a
   `main` ya: están en verde y no hay etiqueta.
 
 ## 5. Lo que falló en el proceso y la prueba que lo habría parado
@@ -203,6 +242,10 @@ añade el paso «R0: línea en `E2E_LOG.md` para este commit» antes de etiqueta
 - **P1.4** Entradas del `PATH` del usuario y del sistema que apuntan dentro de la carpeta de la app
   como resto propuesto (I4). *Hecho cuando* el test con `…\.app-b\bin` en el `PATH` la propone y
   quitarla la guarda en la cuarentena y se puede devolver.
+- **P1.5** El reinicio como administrador abre siempre `purifexw.exe`, de la misma carpeta que el
+  programa que corre, aunque se empezara desde `purifex.exe`. *Hecho cuando* un test de
+  `elevation.rs` comprueba que el programa elegido es `purifexw.exe` desde los dos, y en la prueba
+  P0.4, empezando desde `purifex.exe`, no aparece ninguna consola.
 
 ### P2 · Siguiente
 
@@ -220,6 +263,12 @@ añade el paso «R0: línea en `E2E_LOG.md` para este commit» antes de etiqueta
   *Hecho cuando* hay una prueba que cierra durante la preparación y durante un borrado.
 - **P2.6** `poll_preparing` decide por `forced` (menor). *Hecho cuando* el test cubre un forzado
   y uno normal sin lanzador.
+- **P2.7** Ventana sin permisos y un auxiliar elevado para lo que cambia el equipo (opción 4 de
+  «Permisos»): punto de restauración, copia del registro, quitar restos del sistema, quitar la
+  entrada al forzar y desinstalar apps de `HKLM`. Primero un plan corto con el puerto y el
+  protocolo entre procesos. *Hecho cuando* desinstalar una app de `HKLM` y una de `HKCU` no
+  reinicia la ventana, la de `HKCU` no pide permiso, y en una sesión con varias desinstalaciones
+  Windows pide permiso una sola vez.
 
 ### P3 · Pendientes que ya estaban
 

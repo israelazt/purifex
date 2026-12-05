@@ -1793,6 +1793,33 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_put_back_while_something_is_being_removed() {
+        let (mut c, log) = removing_slowly(60);
+        c.apply(Action::RestoreApp("OBS Studio".into()));
+        let said = c.model().error.clone().unwrap_or_default();
+        assert!(said.contains("todavía se está quitando"), "{said}");
+        assert!(c.model().restoring.is_none());
+        assert!(log.borrow().restored.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn no_uninstaller_is_started_again_while_things_go_back() {
+        let AppsFixture { mut core, log, .. } = putting_back_slowly(200);
+        for again in [Action::RetryUninstall, Action::UninstallUnelevated] {
+            core.apply(again("HKLM64:Discord".into()));
+            let said = core.model().error.clone().unwrap_or_default();
+            assert!(said.contains("devolviendo"), "{said}");
+        }
+        assert!(core.model().preparing.is_none());
+        assert!(log.borrow().launched.is_empty());
+        // Once they are back, the same request does start it.
+        restored(&mut core);
+        core.apply(Action::RetryUninstall("HKLM64:Discord".into()));
+        settle(&mut core);
+        assert!(!log.borrow().launched.is_empty());
+    }
+
+    #[test]
     fn closing_while_putting_back_writes_down_what_went_back() {
         let AppsFixture { mut core, log, .. } =
             apps_page_holding(vec![removal(1, 1), removal(2, 2)]);

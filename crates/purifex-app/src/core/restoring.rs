@@ -11,15 +11,7 @@ use super::Core;
 impl Core {
     /// Whether the action has to wait for what is being put back; says so if it does.
     pub(super) fn waits_for_restore(&mut self, action: &Action) -> bool {
-        let changes = matches!(
-            action,
-            Action::Confirm
-                | Action::CleanChecked(_)
-                | Action::RestoreApp(_)
-                | Action::RestoreAll(..)
-                | Action::RestoreBackup(_)
-        );
-        let waits = changes && self.model.restoring.is_some();
+        let waits = action.changes_the_computer() && self.model.restoring.is_some();
         if waits {
             self.model.error =
                 Some("Espera: todavía se están devolviendo cosas a su sitio.".into());
@@ -30,6 +22,10 @@ impl Core {
     /// Puts back the traces of an app, its registration from a copy, or both.
     pub(super) fn restore_asked(&mut self, app: Option<String>, registry_copy: Option<String>) {
         self.model.error = None;
+        if self.removing.is_some() || self.model.preparing.is_some() {
+            self.model.error = Some("Espera: todavía se está quitando o preparando algo.".into());
+            return;
+        }
         let whose = app.clone().unwrap_or_else(|| "la copia".into());
         let ask = RestoreAsk { app, registry_copy };
         match self.services.start_restore(&ask) {

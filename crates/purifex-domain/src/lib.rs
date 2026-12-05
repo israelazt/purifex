@@ -55,6 +55,7 @@ pub mod ui_event;
 pub mod uninstall_command;
 pub mod version;
 pub mod view;
+mod view_changes;
 pub mod windows_tools;
 pub mod wizard;
 pub mod worth_a_look;

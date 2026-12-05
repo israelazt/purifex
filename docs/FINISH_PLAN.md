@@ -67,6 +67,78 @@ F5 puede empezar en cuanto F4 esté subido; no espera a nada más.
 
 **Pausa de revisión (Opus):** el diff de F1 entero, con lupa en F1.1 y F1.2.
 
+**De la revisión de F1 (2026-12-05, Opus), de más a menos grave.** Van antes de F3.1.
+
+- **F1.9** Cerrar con una devolución a medias deja el historial mal. Lo que el hilo devuelve
+  después del límite de 5 s no se anota: el historial lo sigue dando por guardado, aunque ya está
+  en su sitio, y devolverlo otra vez falla con «ya hay algo en ese lugar». Probado con una prueba
+  de usar y tirar: 2 devueltos, 0 anotados. El registro de F1.6 dice «lo movido queda siempre
+  anotado», y eso no se cumple al devolver. Esta tarea incluye el aviso al reabrir que F1.6
+  dejó pendiente: al arrancar, una entrada que figura como guardada pero ya no está en la
+  cuarentena y sí en su sitio se marca como devuelta, y se dice. *Hecho cuando* una prueba corta
+  una devolución con el límite, deja que el hilo acabe, vuelve a leer el historial y lo devuelto
+  figura como devuelto.
+- **F1.10** `nvml.dll` se carga solo por su nombre (`sampler/nvml.rs`, `LoadLibraryW`). Windows la
+  busca primero en la carpeta de Purifex (`%LOCALAPPDATA%\Fexarium\…`, donde cualquier programa
+  del usuario puede escribir) y después en el `PATH`. Con permisos de administrador, una DLL
+  dejada ahí se ejecuta como administrador. Es el mismo caso que I1, pero con una DLL en lugar de
+  un programa. Hay que buscarla solo en `System32` (`LoadLibraryExW` con
+  `LOAD_LIBRARY_SEARCH_SYSTEM32`) o darle la ruta completa. *Hecho cuando* la guarda de F1.11
+  rechaza una carga de DLL sin ruta y la de `nvml` pasa.
+- **F1.11** La guarda `no_program_is_started_by_its_name_alone` se esquiva, como muestra una
+  prueba hecha con su misma función: `Command::new(r"reg")`, `Command::new(REG)` con una
+  constante, `format!`, `String::from("reg")`, `w!("regedit")` sin `.exe`, y cualquier línea con
+  `//` dentro de una cadena (`"https://…"`) antes del `Command::new`. Además no mira
+  `LoadLibrary*`. En vez de buscar formas concretas, la guarda debe permitir `Command::new`,
+  `ShellExecute*`, `CreateProcess*` y `LoadLibrary*` solo en una lista de archivos con su razón,
+  como la guarda de `unsafe`. *Hecho cuando* la guarda falla con cada una de esas formas
+  puesta en un archivo de fuera de la lista.
+- **F1.12** Mientras se devuelve, `waits_for_restore` bloquea una lista cerrada de acciones
+  (`Confirm`, `CleanChecked`, devolver), y `UninstallUnelevated`, `RetryUninstall`,
+  `MonitorFinish` e `ImportLog` no esperan. Al revés tampoco hay guarda: nada en el `Core`
+  impide empezar a devolver con un borrado en marcha (`self.removing`) o con una desinstalación
+  preparándose. Mientras se devuelve deben pasar solo las acciones que no cambian nada, y
+  devolver debe esperar a lo que esté a medias. *Hecho cuando* con un borrado en marcha
+  `RestoreApp` dice «Espera» y no empieza, y con una devolución en marcha `RetryUninstall` no
+  lanza nada.
+- **F1.13** Pruebas que no demuestran lo que dicen:
+  (a) `closing_while_an_uninstall_is_prepared_ends_at_once_and_starts_nothing` sigue pasando si
+  se quita `cancel_uninstall()`: la probé con ese cambio y pasó, porque `close` nunca recoge la
+  preparación.
+  (b) `closing_never_waits_past_its_limit…` pone un límite de 100 ms con trazas de 200 ms. El
+  cierre tarda el doble del límite y la prueba pasa porque compara con 1 s: el límite solo se
+  mira entre una traza y la siguiente.
+  (c) F1.5 dice que «ninguna prueba de Core con dobles lentos pasa de 50 ms por tick», pero el
+  borrado sigue en el hilo de la ventana: con `remove_delay_ms` a 200, cada tick tarda 200 ms. En
+  la ventana real, cada clave o tarea lanza `reg`/`schtasks` dentro del tick.
+  *Hecho cuando* (a) falla sin `cancel_uninstall`; (b) comprueba «límite + una traza» y el
+  comentario de `close_within` lo explica; (c) `respond.ps1` mide también un borrado con claves
+  del registro, y si alguna pausa pasa de 200 ms, el borrado se va a un hilo (tarea nueva).
+- **F1.14** (ayuda con F1.7) `find_tasks` devuelve una lista vacía si `schtasks /query` falla.
+  La búsqueda dice entonces que no hay tareas cuando en realidad no pudo mirar, y la regla es
+  decir lo que no se pudo ver. `wait_until_listed` también se rinde a los 10 s sin decirlo.
+  *Hecho cuando* un `schtasks` que falla deja la búsqueda marcada como incompleta, con el motivo,
+  y la espera de la prueba falla con un mensaje claro.
+- **F1.15** (menor, F1.2) La regla del perfil no ve `\\?\C:\Users\…` ni un perfil que no esté en
+  `X:\Users`, y a `C:\Users\Public\…` lo llama «tu carpeta personal». Siempre que la carpeta
+  pase de 500 MB la salva la regla del tamaño. *Hecho cuando* un test cubre esas tres rutas
+  con la carpeta de perfiles real (por un puerto).
+- **F1.16** (menor, F1.1) Con permisos, a un desinstalador sin ruta se le dice que no se ejecuta,
+  pero no qué hacer. En este equipo no le pasa a ninguno: de 304 entradas de `HKLM`, las 247 sin
+  ruta son `MsiExec`, y esas ya se lanzan desde `System32`. Los casos que sí lo provocarían son
+  `regsvr32`, `wscript`/`cscript`, `wusa` y `winget`. *Hecho cuando* los cuatro primeros están en
+  `WindowsTool` y el mensaje dice qué hacer (abrir Purifex sin permisos o usar la Configuración
+  de Windows).
+
+Visto y correcto: quitar `was_forced` (F1.2). Su único uso era decidir si se aplicaba la regla,
+y la regla ahora vale siempre, así que guardar ese dato no serviría de nada. La excepción
+de `Environment` (F1.3) no se puede esquivar: rechaza partes vacías, `.`, `..` y `HKLM`. Las
+pruebas de devolver despacio y de leer dispositivos en un hilo sí miden lo que dicen.
+
+Lo que queda abierto de verdad: I1 solo está tapado en parte. La carpeta de Purifex se puede
+escribir sin permisos, así que el `.exe` y las DLL que importa se pueden cambiar antes de
+reiniciar como administrador. Eso se resuelve con el auxiliar elevado (fuera de este plan).
+
 ## F2 · Bluetooth, hecho pero sin ofrecerse (Sonnet)
 
 - **F2.0** Mientras B5 no pase, la regla no ofrece nada en una versión publicada: la oferta solo
@@ -161,3 +233,4 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 - 2026-12-05 · F1.6 hecho: al cerrar la ventana se descarta la preparación (su desinstalador no se había abierto) y se termina el borrado o la devolución en marcha durante 5 s como mucho; lo movido queda siempre anotado. Pendiente: si algo se corta por el límite, al reabrir no se dice todavía (los restos que quedan se vuelven a encontrar al buscar), y la salida del proceso real en menos de 10 s se ve en F3.1.
 - 2026-12-05 · F1.7: diez comprobaciones seguidas pasaron con F1.1–F1.6. La causa de aquel fallo **no** está comprobada (sospecha sin verificar: `find_tasks` calla un fallo de `schtasks /query`), así que sigue abierta.
 - 2026-12-05 · F1.1–F1.6 listas para la revisión de Opus. De F1.5 falta medir con `respond.ps1` en la ventana real (devolver cambia el equipo: va con F3.1).
+- 2026-12-05 · Revisión de F1 (Opus), diff `40d741d..d69670a`: comprobación en verde (sin la prueba de punta a punta, que crea una tarea real). Ocho tareas nuevas, de F1.9 a F1.16; F1.9 y F1.13a están probadas con pruebas de usar y tirar, ya quitadas. F2 puede empezar; F1.9–F1.12 se cierran antes de F3.1.

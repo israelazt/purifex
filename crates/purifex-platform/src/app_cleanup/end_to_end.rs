@@ -5,16 +5,17 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::process::Command;
 
 use purifex_domain::app_traces::{propose_with, Evidence, Trace, TraceKind};
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::cleanup_log::{CleanupEntry, CleanupState};
 use purifex_domain::ports::{CleanupStore, TraceFinder};
+use purifex_domain::windows_tools::WindowsTool;
 
 use super::finder::WindowsTraceFinder;
 use super::quarantine::{reg, LocalCleanup};
 use super::tasks;
+use crate::system_tools;
 
 const RUN: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 
@@ -42,7 +43,7 @@ impl Scene {
         };
         fs::create_dir_all(&scene.folder).unwrap();
         fs::write(scene.program(), b"x").unwrap();
-        let made = Command::new("schtasks")
+        let made = system_tools::command(WindowsTool::Schtasks)
             .args(["/create", "/tn", &scene.task, "/tr", &scene.program()])
             .args(["/sc", "once", "/st", "23:59", "/f"])
             .output();
@@ -60,7 +61,7 @@ impl Scene {
     fn wait_until_listed(&self) {
         let marker = format!("<!-- {} -->", self.task);
         for _ in 0..100 {
-            let listed = Command::new("schtasks")
+            let listed = system_tools::command(WindowsTool::Schtasks)
                 .args(["/query", "/xml"])
                 .output()
                 .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains(&marker));
@@ -93,7 +94,7 @@ impl Scene {
 impl Drop for Scene {
     fn drop(&mut self) {
         let _ = reg(&["delete", RUN, "/v", &self.name, "/f"]);
-        let _ = Command::new("schtasks")
+        let _ = system_tools::command(WindowsTool::Schtasks)
             .args(["/delete", "/tn", &self.task, "/f"])
             .output();
         let _ = fs::remove_dir_all(&self.root);

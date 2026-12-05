@@ -11,10 +11,12 @@ use std::sync::Arc;
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::ports::{Elevation, Running, Uninstaller};
 use purifex_domain::uninstall_command::{runs_as_the_person, split, that_removes};
+use purifex_domain::windows_tools::{must_not_be_searched, WindowsTool};
 
 use super::as_the_person;
 use super::process_tree::ProcessTree;
 use crate::elevation::WindowsElevation;
+use crate::system_tools;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -40,6 +42,8 @@ fn registered(app: &InstalledApp) -> Result<&str, String> {
 struct Start {
     program: String,
     arguments: String,
+    /// Whether the program is the shell of Windows, run for a script.
+    shell: bool,
 }
 
 /// What only a shell can run, with the command it is given. The registry is writable by
@@ -51,8 +55,9 @@ fn through_shell(command: &str) -> Result<Start, String> {
         );
     }
     Ok(Start {
-        program: "cmd".into(),
+        program: whole(WindowsTool::Cmd),
         arguments: format!("/C \"{command}\""),
+        shell: true,
     })
 }
 
@@ -61,19 +66,35 @@ fn is_batch(program: &str) -> bool {
     lower.ends_with(".bat") || lower.ends_with(".cmd")
 }
 
-fn how_to_start(app: &InstalledApp) -> Result<Start, String> {
+fn whole(tool: WindowsTool) -> String {
+    system_tools::path_of(tool).to_string_lossy().into_owned()
+}
+
+/// `elevated` says whether Purifex runs with permission: then a program that would have to
+/// be searched for is not started.
+fn how_to_start(app: &InstalledApp, elevated: bool) -> Result<Start, String> {
     let command = that_removes(registered(app)?);
     let parts = split(&command, |path| Path::new(path).is_file())
         .ok_or("el comando de desinstalación no nombra ningún programa")?;
     if parts.program.contains('%') {
         return Err("el desinstalador se nombra con una variable: no se ejecuta desde aquí".into());
     }
-    if is_batch(parts.program) {
+    let program = match WindowsTool::named(parts.program) {
+        Some(tool) => whole(tool),
+        None => parts.program.to_string(),
+    };
+    if must_not_be_searched(&app.id, &program, elevated) {
+        return Err(format!(
+            "el desinstalador se nombra sin su ruta ({program}): con permisos de administrador Purifex no lo busca ni lo ejecuta"
+        ));
+    }
+    if is_batch(&program) {
         return through_shell(&command);
     }
     Ok(Start {
-        program: parts.program.to_string(),
+        program,
         arguments: parts.arguments.to_string(),
+        shell: false,
     })
 }
 
@@ -105,7 +126,7 @@ fn spawn(start: &Start) -> std::io::Result<Child> {
     let mut command = Command::new(&start.program);
     command.raw_arg(&start.arguments);
     // Only the shell is hidden: an uninstaller that talks in a console shows it.
-    if start.program == "cmd" {
+    if start.shell {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     command.spawn()
@@ -130,7 +151,7 @@ fn run(app: &InstalledApp, start: &Start) -> Result<ProcessTree, String> {
 
 impl Uninstaller for RegisteredUninstaller {
     fn check(&self, app: &InstalledApp) -> Result<(), String> {
-        match missing_program(&how_to_start(app)?.program) {
+        match missing_program(&how_to_start(app, WindowsElevation.is_elevated())?.program) {
             None => Ok(()),
             Some(program) => Err(format!(
                 "El desinstalador de {} no está en su sitio ({program}). Puedes quitarla con la desinstalación forzada.",
@@ -140,7 +161,7 @@ impl Uninstaller for RegisteredUninstaller {
     }
 
     fn launch(&self, app: &InstalledApp) -> Result<Arc<dyn Running>, String> {
-        let tree = run(app, &how_to_start(app)?)?;
+        let tree = run(app, &how_to_start(app, WindowsElevation.is_elevated())?)?;
         Ok(Arc::new(tree) as Arc<dyn Running>)
     }
 }
@@ -186,7 +207,7 @@ mod tests {
             "uninstall.exe /S",
             "winget uninstall x",
         ] {
-            let start = how_to_start(&app(Some(command))).unwrap();
+            let start = how_to_start(&app(Some(command)), false).unwrap();
             assert_eq!(missing_program(&start.program), None, "{command}");
         }
     }
@@ -194,11 +215,12 @@ mod tests {
     #[test]
     fn signs_of_a_shell_are_text_for_a_program_and_refused_for_a_script() {
         let bun = r#"powershell -c "& 'C:\u\uninstall.ps1'" -ExecutionPolicy Bypass"#;
-        let start = how_to_start(&app(Some(bun))).unwrap();
-        assert_eq!(start.program, "powershell");
+        let start = how_to_start(&app(Some(bun)), false).unwrap();
+        assert_eq!(start.program, whole(WindowsTool::Powershell));
         assert!(start.arguments.starts_with(r#"-c "& "#));
-        let script = how_to_start(&app(Some(r#""C:\X\u.cmd" /S"#))).unwrap();
-        assert_eq!(script.program, "cmd");
+        let script = how_to_start(&app(Some(r#""C:\X\u.cmd" /S"#)), false).unwrap();
+        assert_eq!(script.program, whole(WindowsTool::Cmd));
+        assert!(script.shell);
         for bad in [
             r#""C:\X\u.cmd" & calc"#,
             r"%COMSPEC% /c x",
@@ -206,9 +228,38 @@ mod tests {
             "",
             "   ",
         ] {
-            assert!(how_to_start(&app(Some(bad))).is_err(), "{bad:?}");
+            assert!(how_to_start(&app(Some(bad)), false).is_err(), "{bad:?}");
         }
-        assert!(how_to_start(&app(None)).is_err());
+        assert!(how_to_start(&app(None), false).is_err());
+    }
+
+    #[test]
+    fn a_product_removed_by_msiexec_alone_is_started_from_system32() {
+        let command = "MsiExec.exe /X{0A1B2C3D-0000-0000-0000-000000000000}";
+        for elevated in [false, true] {
+            let start = how_to_start(&app(Some(command)), elevated).unwrap();
+            assert!(
+                start.program.ends_with(r"\System32\msiexec.exe"),
+                "{}",
+                start.program
+            );
+            assert!(Path::new(&start.program).is_file());
+        }
+    }
+
+    #[test]
+    fn with_permission_a_program_without_its_path_is_not_started_and_it_is_said() {
+        for command in ["uninstall.exe /S", "winget uninstall x", "u.cmd /S"] {
+            let mut of_the_machine = app(Some(command));
+            of_the_machine.id = "HKLM64:x".into();
+            let error = how_to_start(&of_the_machine, true).unwrap_err();
+            assert!(error.contains("sin su ruta"), "{error}");
+            assert!(how_to_start(&of_the_machine, false).is_ok(), "{command}");
+            // An app of one person starts without the permission.
+            let mut of_one_person = app(Some(command));
+            of_one_person.id = "HKCU:x".into();
+            assert!(how_to_start(&of_one_person, true).is_ok(), "{command}");
+        }
     }
 
     #[test]

@@ -4,6 +4,9 @@ use std::path::Path;
 use std::process::Command;
 
 use purifex_domain::ports::InstallerRunner;
+use purifex_domain::windows_tools::WindowsTool;
+
+use crate::system_tools;
 
 pub struct ShellInstaller;
 
@@ -19,7 +22,10 @@ impl InstallerRunner for ShellInstaller {
         }
         let started = match extension.as_str() {
             "exe" => Command::new(path).spawn(),
-            "msi" => Command::new("msiexec").arg("/i").arg(path).spawn(),
+            "msi" => system_tools::command(WindowsTool::Msiexec)
+                .arg("/i")
+                .arg(path)
+                .spawn(),
             _ => return Err("solo se ejecutan instaladores .exe y .msi".into()),
         };
         started

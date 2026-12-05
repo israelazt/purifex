@@ -2,14 +2,15 @@
 //! administrator). The state is read from the list of devices.
 
 use std::os::windows::process::CommandExt;
-use std::process::Command;
 
 use purifex_domain::bluetooth::{Choice, OFF, ON};
 use purifex_domain::device::{Device, Health};
 use purifex_domain::fix::SettingValue;
 use purifex_domain::ports::SystemInventory;
+use purifex_domain::windows_tools::WindowsTool;
 
 use crate::inventory::SetupApiInventory;
+use crate::system_tools;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// `pnputil` did it and Windows finishes at the next restart.
@@ -47,7 +48,7 @@ pub(super) fn set(choice: &Choice, value: &SettingValue) -> Result<(), String> {
 }
 
 fn pnputil(action: &str, instance: &str) -> Result<(), String> {
-    let output = Command::new("pnputil")
+    let output = system_tools::command(WindowsTool::Pnputil)
         .args([action, instance])
         .creation_flags(CREATE_NO_WINDOW)
         .output()

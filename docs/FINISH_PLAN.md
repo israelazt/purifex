@@ -56,6 +56,11 @@ F5 puede empezar en cuanto F4 esté subido; no espera a nada más.
   de una desinstalación y durante un borrado, y en los dos casos el proceso sale en menos de
   10 s y el historial queda coherente.
 
+- **F1.7** (encontrado al probar F1.1) La prueba de punta a punta de restos falló una vez con la
+  comprobación entera («the task», `end_to_end.rs`) y pasó tres veces sola y en la siguiente
+  comprobación: bajo carga, la tarea recién creada puede tardar en listarse. *Hecho cuando* la
+  causa está comprobada y diez comprobaciones seguidas pasan.
+
 **Pausa de revisión (Opus):** el diff de F1 entero, con lupa en F1.1 y F1.2.
 
 ## F2 · Bluetooth, hecho pero sin ofrecerse (Sonnet)
@@ -143,3 +148,4 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 
 - 2026-12-04 · Plan escrito (Opus).
 - 2026-12-04 · F4.1 hecho: los documentos usan alias (App A–E) en vez de las apps del autor, también en el historial subido.
+- 2026-12-05 · F1.1 hecho: las herramientas de Windows se lanzan por su ruta completa, y con permisos no se busca un desinstalador sin ruta.

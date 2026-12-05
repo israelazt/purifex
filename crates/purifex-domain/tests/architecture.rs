@@ -286,3 +286,46 @@ fn unsafe_lives_only_in_platform() {
         )
     );
 }
+
+/// Whether the line starts a program naming it in the text: Windows would look for it in
+/// the folder of Purifex and in the `PATH`.
+fn names_a_program(line: &str) -> bool {
+    let code = line.split("//").next().unwrap_or("");
+    code.contains("Command::new(\"") || (code.contains("w!(\"") && code.contains(".exe\")"))
+}
+
+#[test]
+fn no_program_is_started_by_its_name_alone() {
+    let mut files = Vec::new();
+    for root in source_roots() {
+        rust_files(&root, &mut files);
+    }
+    let mut offenders = Vec::new();
+    for path in files {
+        let relative = path.strip_prefix(workspace()).unwrap().to_path_buf();
+        let shown = relative.to_string_lossy().replace('\\', "/");
+        // Tests and the test app do not run with the permission of the user.
+        if relative
+            .components()
+            .any(|c| c.as_os_str() == "examples" || c.as_os_str() == "tests")
+            || shown.ends_with("/tests.rs")
+            || shown.starts_with("apps/fex-sonda/")
+        {
+            continue;
+        }
+        let text = fs::read_to_string(&path).unwrap();
+        for (number, line) in before_the_tests_module(&text).lines().enumerate() {
+            if names_a_program(line) {
+                offenders.push(format!("{shown}:{}", number + 1));
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "start programs of Windows with `system_tools`:\n{}",
+        offenders.join("\n")
+    );
+    assert!(names_a_program(r#"let c = Command::new("reg");"#));
+    assert!(names_a_program(r#"    w!("regedit.exe"),"#));
+    assert!(!names_a_program("Command::new(path)"));
+}

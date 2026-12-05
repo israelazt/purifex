@@ -7,17 +7,18 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use purifex_domain::app_traces::{Trace, TraceKind};
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::cleanup_log::{CleanupEntry, ValueCopy};
 use purifex_domain::path_list::VALUE;
 use purifex_domain::ports::{CleanupStore, ALREADY_GONE};
+use purifex_domain::windows_tools::WindowsTool;
 
 use super::finder::folder_size;
 
 use super::{path_entries, registry_write, tasks};
+use crate::system_tools;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -134,7 +135,7 @@ fn make_writable(path: &Path) {
 
 /// Runs `reg.exe` and says whether it succeeded.
 pub(super) fn reg(args: &[&str]) -> Result<(), String> {
-    let output = Command::new("reg")
+    let output = system_tools::command(WindowsTool::Reg)
         .args(args)
         .creation_flags(CREATE_NO_WINDOW)
         .output()

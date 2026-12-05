@@ -6,13 +6,14 @@
 
 use std::fs;
 use std::os::windows::process::CommandExt;
-use std::process::Command;
 
 use purifex_domain::app_traces::{Candidate, TraceKind};
 use purifex_domain::reference::path_refers_to;
 use purifex_domain::seeds::Seeds;
+use purifex_domain::windows_tools::WindowsTool;
 
 use super::find_services::expand;
+use crate::system_tools;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -74,7 +75,7 @@ fn unescape(text: &str) -> String {
 }
 
 fn schtasks(args: &[&str]) -> Result<Vec<u8>, String> {
-    let output = Command::new("schtasks")
+    let output = system_tools::command(WindowsTool::Schtasks)
         .args(args)
         .creation_flags(CREATE_NO_WINDOW)
         .output()

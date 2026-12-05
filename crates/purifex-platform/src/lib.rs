@@ -57,6 +57,8 @@ mod startup;
 #[cfg(windows)]
 mod store_apps;
 #[cfg(windows)]
+mod system_tools;
+#[cfg(windows)]
 mod window;
 #[cfg(windows)]
 mod window_picker;

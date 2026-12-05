@@ -3,11 +3,13 @@
 //! way to open it on a chosen key. Windows asks for administrator permission by itself.
 
 use purifex_domain::ports::RegistryViewer;
-use windows::core::{w, PCWSTR};
+use purifex_domain::windows_tools::WindowsTool;
+use windows::core::{w, HSTRING, PCWSTR};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 use crate::app_cleanup::registry_write::{set_value_raw, RawValue};
+use crate::system_tools;
 
 const REGEDIT_SETTINGS: &str =
     r"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Applets\Regedit";
@@ -42,12 +44,14 @@ impl RegistryViewer for RegeditViewer {
             },
         )
         .map_err(|_| "no se pudo preparar el editor del registro".to_string())?;
-        // SAFETY: the strings are constants; the other arguments are null or constants.
+        let regedit = HSTRING::from(system_tools::path_of(WindowsTool::Regedit).as_os_str());
+        // SAFETY: `regedit` is NUL terminated and outlives the call; the other arguments are
+        // null or constants.
         let result = unsafe {
             ShellExecuteW(
                 None,
                 w!("open"),
-                w!("regedit.exe"),
+                PCWSTR(regedit.as_ptr()),
                 PCWSTR::null(),
                 PCWSTR::null(),
                 SW_SHOWNORMAL,

@@ -1,6 +1,7 @@
 //! Guards of the architecture (see `ARCHITECTURE.md`). They fail when
 //! someone breaks a rule the design depends on, so the rules do not rot.
 
+use purifex_domain::windows_tools::WindowsTool;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -287,20 +288,83 @@ fn unsafe_lives_only_in_platform() {
     );
 }
 
-/// Whether the line starts a program naming it in the text: Windows would look for it in
-/// the folder of Purifex and in the `PATH`.
-fn names_a_program(line: &str) -> bool {
-    let code = line.split("//").next().unwrap_or("");
-    code.contains("Command::new(\"") || (code.contains("w!(\"") && code.contains(".exe\")"))
+/// The production files that may start a program or load a library, and why. A list of
+/// files, not of ways of writing it: there is always one more way.
+const MAY_START_PROGRAMS: [(&str, &str); 8] = [
+    (
+        "src/system_tools.rs",
+        "the tools of Windows, by their whole path",
+    ),
+    (
+        "src/app_cleanup/launcher.rs",
+        "the registered uninstaller; with rights, only by a whole path",
+    ),
+    (
+        "src/app_cleanup/as_the_person.rs",
+        "that same uninstaller, without the rights",
+    ),
+    (
+        "src/install_monitor/runner.rs",
+        "the installer the person chose, by its path",
+    ),
+    ("src/browser.rs", "only `https://` and folders that exist"),
+    ("src/regedit.rs", "`regedit` by the path of `system_tools`"),
+    (
+        "src/elevation.rs",
+        "Purifex itself (`current_exe`), with `runas`",
+    ),
+    (
+        "src/sampler/nvml.rs",
+        "`nvml.dll` from `System32` or by its whole path",
+    ),
+];
+
+/// The line without its comment. A `//` inside a string is not one: an even number of
+/// quotes comes before a real comment.
+fn without_comment(line: &str) -> &str {
+    let quotes = |before: &str| before.replace("\\\"", "").matches('"').count();
+    line.match_indices("//")
+        .find(|(at, _)| quotes(&line[..*at]) % 2 == 0)
+        .map_or(line, |(at, _)| &line[..at])
+}
+
+/// A wide string written in the code that names a program or a library.
+fn names_a_program_or_library(code: &str) -> bool {
+    ["w!(\"", "HSTRING::from(\""].iter().any(|opening| {
+        code.split(opening).skip(1).any(|rest| {
+            let text = rest.split('"').next().unwrap_or("").to_lowercase();
+            text.ends_with(".exe") || text.ends_with(".dll") || WindowsTool::named(&text).is_some()
+        })
+    })
+}
+
+/// Whether the line of code can start a program or load a library.
+fn starts_or_loads_code(line: &str) -> bool {
+    let code = without_comment(line);
+    // `CommandExt` only adds flags to a command that is made elsewhere.
+    let code = code.replace("process::CommandExt", "");
+    [
+        "Command::new(",
+        "process::Command",
+        "ShellExecute",
+        "CreateProcess",
+        "LoadLibrary",
+        "WinExec",
+    ]
+    .iter()
+    .any(|word| code.contains(word))
+        || (code.contains("process::{") && code.contains("Command"))
+        || names_a_program_or_library(&code)
 }
 
 #[test]
-fn no_program_is_started_by_its_name_alone() {
+fn only_the_listed_files_start_programs_or_load_libraries() {
     let mut files = Vec::new();
     for root in source_roots() {
         rust_files(&root, &mut files);
     }
     let mut offenders = Vec::new();
+    let mut used = Vec::new();
     for path in files {
         let relative = path.strip_prefix(workspace()).unwrap().to_path_buf();
         let shown = relative.to_string_lossy().replace('\\', "/");
@@ -314,18 +378,59 @@ fn no_program_is_started_by_its_name_alone() {
             continue;
         }
         let text = fs::read_to_string(&path).unwrap();
-        for (number, line) in before_the_tests_module(&text).lines().enumerate() {
-            if names_a_program(line) {
-                offenders.push(format!("{shown}:{}", number + 1));
-            }
+        let lines: Vec<usize> = before_the_tests_module(&text)
+            .lines()
+            .enumerate()
+            .filter(|(_, line)| starts_or_loads_code(line))
+            .map(|(number, _)| number + 1)
+            .collect();
+        let allowed = MAY_START_PROGRAMS
+            .iter()
+            .find(|(file, _)| shown == format!("crates/purifex-platform/{file}"));
+        match allowed {
+            Some((file, _)) if !lines.is_empty() => used.push(*file),
+            Some(_) => {}
+            None => offenders.extend(lines.iter().map(|n| format!("{shown}:{n}"))),
         }
     }
     assert!(
         offenders.is_empty(),
-        "start programs of Windows with `system_tools`:\n{}",
+        "start programs of Windows with `system_tools`, or add the file to MAY_START_PROGRAMS with its reason:\n{}",
         offenders.join("\n")
     );
-    assert!(names_a_program(r#"let c = Command::new("reg");"#));
-    assert!(names_a_program(r#"    w!("regedit.exe"),"#));
-    assert!(!names_a_program("Command::new(path)"));
+    let stale: Vec<&str> = MAY_START_PROGRAMS
+        .iter()
+        .map(|(file, _)| *file)
+        .filter(|file| !used.contains(file))
+        .collect();
+    assert!(
+        stale.is_empty(),
+        "these no longer need to be listed: {stale:?}"
+    );
+}
+
+#[test]
+fn every_way_of_naming_a_program_that_slipped_by_is_seen() {
+    for line in [
+        r#"Command::new(r"reg")"#,
+        "Command::new(REG)",
+        r#"Command::new(format!("{x}"))"#,
+        r#"Command::new(String::from("reg"))"#,
+        r#"w!("regedit")"#,
+        r#"w!("nvml.dll")"#,
+        r#"HSTRING::from("cmd.exe")"#,
+        r#"let u = "https://x"; Command::new("reg")"#,
+        "use std::process::Command as C;",
+        "use std::process::{Command as C, Stdio};",
+    ] {
+        assert!(starts_or_loads_code(line), "{line}");
+    }
+    for harmless in [
+        r#"// Command::new("x")"#,
+        "use std::os::windows::process::CommandExt;",
+        r#"w!("Purifex")"#,
+        r#"name.ends_with(".exe")"#,
+    ] {
+        assert!(!starts_or_loads_code(harmless), "{harmless}");
+    }
 }

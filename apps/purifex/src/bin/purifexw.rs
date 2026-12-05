@@ -10,6 +10,7 @@ mod program;
 
 #[cfg(windows)]
 fn main() {
+    purifex_platform::harden_dll_search();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     if args.is_empty() {
         args.push("ui".to_string());

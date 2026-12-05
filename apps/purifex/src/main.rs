@@ -8,6 +8,7 @@ mod program;
 
 #[cfg(windows)]
 fn main() {
+    purifex_platform::harden_dll_search();
     let args: Vec<String> = std::env::args().skip(1).collect();
     program::run(&args);
 }

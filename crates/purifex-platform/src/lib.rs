@@ -23,6 +23,8 @@ mod data_dir;
 #[cfg(windows)]
 mod disk;
 #[cfg(windows)]
+mod dll_search;
+#[cfg(windows)]
 mod elevation;
 #[cfg(windows)]
 mod fixes;
@@ -81,6 +83,8 @@ pub use candidates_file::JsonlCandidates;
 pub use clock::SystemClock;
 #[cfg(windows)]
 pub use disk::{LocalDiskSnapshots, WindowsDiskWalker, WindowsVolumes};
+#[cfg(windows)]
+pub use dll_search::harden_dll_search;
 #[cfg(windows)]
 pub use elevation::WindowsElevation;
 #[cfg(windows)]

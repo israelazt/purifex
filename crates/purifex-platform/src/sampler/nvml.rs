@@ -3,11 +3,17 @@
 //! card) is not an error: there are just no GPU figures.
 
 use std::ffi::c_void;
+use std::path::{Path, PathBuf};
 
 use purifex_domain::sample::GpuSample;
-use windows::core::{s, w, PCWSTR};
+use windows::core::{s, HSTRING};
 use windows::Win32::Foundation::HMODULE;
-use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
+use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::LibraryLoader::{
+    GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_FLAGS, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR,
+    LOAD_LIBRARY_SEARCH_SYSTEM32,
+};
+use windows::Win32::UI::Shell::{FOLDERID_ProgramFiles, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
 
 type Device = *mut c_void;
 
@@ -33,6 +39,41 @@ type ReadU64Fn = unsafe extern "C" fn(Device, *mut u64) -> i32;
 type InitFn = unsafe extern "C" fn() -> i32;
 type ByIndexFn = unsafe extern "C" fn(u32, *mut Device) -> i32;
 
+/// A place to look for NVML, and where Windows may look for it and for what it needs.
+/// Never the folder of Purifex nor the `PATH`: another program can write there, and Purifex
+/// may be running with administrator rights.
+struct Place {
+    library: PathBuf,
+    search: LOAD_LIBRARY_FLAGS,
+}
+
+/// Where the drivers of NVIDIA put it: the new ones in `System32`, the old ones in their
+/// own folder under the programs.
+fn places(programs: Option<&Path>) -> Vec<Place> {
+    let system = Place {
+        library: PathBuf::from("nvml.dll"),
+        search: LOAD_LIBRARY_SEARCH_SYSTEM32,
+    };
+    let own = programs.map(|folder| Place {
+        library: folder.join(r"NVIDIA Corporation\NVSMI\nvml.dll"),
+        search: LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32,
+    });
+    std::iter::once(system).chain(own).collect()
+}
+
+/// The folder of the programs, as Windows says it (the variable of the environment can be
+/// changed by the user).
+fn programs_folder() -> Option<PathBuf> {
+    // SAFETY: a known folder of Windows, no token; the string returned is ours to free.
+    let found = unsafe { SHGetKnownFolderPath(&FOLDERID_ProgramFiles, KF_FLAG_DEFAULT, None) };
+    let found = found.ok()?;
+    // SAFETY: a NUL-ended string that Windows has just returned.
+    let folder = unsafe { found.to_string() }.ok().map(PathBuf::from);
+    // SAFETY: allocated by SHGetKnownFolderPath and not used after this.
+    unsafe { CoTaskMemFree(Some(found.0 as *const c_void)) };
+    folder
+}
+
 pub struct Nvml {
     device: Device,
     max_clock_mhz: u32,
@@ -57,13 +98,13 @@ macro_rules! symbol {
 impl Nvml {
     /// Loads NVML and opens the first card, or `None` if there is none.
     pub fn open() -> Option<Self> {
-        let lib = [
-            w!("nvml.dll"),
-            w!(r"C:\Program Files\NVIDIA Corporation\NVSMI\nvml.dll"),
-        ]
-        .into_iter()
-        // SAFETY: a valid, NUL-ended wide string.
-        .find_map(|path: PCWSTR| unsafe { LoadLibraryW(path) }.ok())?;
+        let lib = places(programs_folder().as_deref())
+            .into_iter()
+            .find_map(|place| {
+                let library = HSTRING::from(place.library.as_os_str());
+                // SAFETY: a valid wide string that lives through the call.
+                unsafe { LoadLibraryExW(&library, None, place.search) }.ok()
+            })?;
         Self::bind(lib)
     }
 
@@ -132,5 +173,27 @@ impl Nvml {
             power_w: power as f32 / 1000.0,
             throttle: self.slow.1,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nvml_is_never_looked_for_by_its_name_alone_nor_in_the_path() {
+        let programs = programs_folder().expect("Windows says where the programs are");
+        assert!(programs.is_absolute());
+        let places = places(Some(&programs));
+        assert_eq!(places.len(), 2);
+        for place in places {
+            assert!(place.search.contains(LOAD_LIBRARY_SEARCH_SYSTEM32));
+            assert_eq!(
+                place.search.contains(LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR),
+                place.library.is_absolute(),
+                "{}",
+                place.library.display()
+            );
+        }
     }
 }

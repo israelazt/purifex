@@ -2,6 +2,8 @@
 //! Purifex never runs elevated on its own: removing the traces that need it is the only
 //! reason to ask, and Windows shows its own question (UAC) before anything changes.
 
+use std::path::{Path, PathBuf};
+
 use purifex_domain::ports::{Elevation, Resume};
 use windows::core::{w, HRESULT, HSTRING, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
@@ -14,6 +16,20 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 const CANCELLED: HRESULT = HRESULT(0x8007_04C7_u32 as i32);
 
 pub struct WindowsElevation;
+
+/// The program of the window that has no console, beside the one running.
+const WINDOW_PROGRAM: &str = "purifexw.exe";
+
+/// What is started again as administrator: always a window, so the one without a console when
+/// it is there, whichever of the two is running. (A console one flashes a black window.)
+fn without_console(running: PathBuf, is_there: impl Fn(&Path) -> bool) -> PathBuf {
+    let window = running.with_file_name(WINDOW_PROGRAM);
+    if is_there(&window) {
+        window
+    } else {
+        running
+    }
+}
 
 impl Elevation for WindowsElevation {
     fn is_elevated(&self) -> bool {
@@ -41,6 +57,7 @@ impl Elevation for WindowsElevation {
     fn restart_elevated(&self, resume: &Resume) -> Result<(), String> {
         let exe =
             std::env::current_exe().map_err(|e| format!("no se encuentra el programa: {e}"))?;
+        let exe = without_console(exe, |program| program.is_file());
         let file = HSTRING::from(exe.as_os_str());
         let parameters = HSTRING::from(resume_arguments(resume)?);
         let mut info = SHELLEXECUTEINFOW {
@@ -86,6 +103,16 @@ fn resume_arguments(resume: &Resume) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_starts_again_without_a_console_from_either_program() {
+        let beside = PathBuf::from(r"C:\P\purifexw.exe");
+        for running in [r"C:\P\purifex.exe", r"C:\P\purifexw.exe"] {
+            assert_eq!(without_console(running.into(), |_| true), beside);
+        }
+        let alone = PathBuf::from(r"C:\P\purifex.exe");
+        assert_eq!(without_console(alone.clone(), |_| false), alone);
+    }
 
     #[test]
     fn the_new_run_opens_the_window_going_on_with_what_was_asked() {

@@ -341,12 +341,24 @@ fn without_comment(line: &str) -> &str {
         .map_or(line, |(at, _)| &line[..at])
 }
 
-/// A wide string written in the code that names a program or a library.
+/// A wide string written in the code that names a program or a library without its path:
+/// Windows would look for it. No file may write one, listed or not.
 fn names_a_program_or_library(code: &str) -> bool {
-    ["w!(\"", "HSTRING::from(\""].iter().any(|opening| {
+    [
+        "w!(\"",
+        "w!(r\"",
+        "h!(\"",
+        "h!(r\"",
+        "HSTRING::from(\"",
+        "HSTRING::from(r\"",
+    ]
+    .iter()
+    .any(|opening| {
         code.split(opening).skip(1).any(|rest| {
             let text = rest.split('"').next().unwrap_or("").to_lowercase();
-            text.ends_with(".exe") || text.ends_with(".dll") || WindowsTool::named(&text).is_some()
+            let alone = !text.contains(['\\', '/']);
+            let loadable = text.ends_with(".exe") || text.ends_with(".dll");
+            alone && (loadable || WindowsTool::named(&text).is_some())
         })
     })
 }
@@ -370,33 +382,46 @@ fn starts_or_loads_code(line: &str) -> bool {
         || names_a_program_or_library(&code)
 }
 
-#[test]
-fn only_the_listed_files_start_programs_or_load_libraries() {
+/// The production code of each file of the program, by its path: tests and the test app do
+/// not run with the rights of the person's Purifex.
+fn what_may_run_with_the_persons_rights() -> Vec<(String, String)> {
     let mut files = Vec::new();
     for root in source_roots() {
         rust_files(&root, &mut files);
     }
+    files
+        .into_iter()
+        .filter_map(|path| {
+            let relative = path.strip_prefix(workspace()).unwrap().to_path_buf();
+            let shown = relative.to_string_lossy().replace('\\', "/");
+            let apart = relative
+                .components()
+                .any(|c| c.as_os_str() == "examples" || c.as_os_str() == "tests")
+                || shown.ends_with("/tests.rs")
+                || shown.starts_with("apps/fex-sonda/");
+            let text = fs::read_to_string(&path).unwrap();
+            (!apart).then(|| (shown, before_the_tests_module(&text).to_string()))
+        })
+        .collect()
+}
+
+#[test]
+fn only_the_listed_files_start_programs_or_load_libraries() {
     let mut offenders = Vec::new();
+    let mut named = Vec::new();
     let mut used = Vec::new();
-    for path in files {
-        let relative = path.strip_prefix(workspace()).unwrap().to_path_buf();
-        let shown = relative.to_string_lossy().replace('\\', "/");
-        // Tests and the test app do not run with the permission of the user.
-        if relative
-            .components()
-            .any(|c| c.as_os_str() == "examples" || c.as_os_str() == "tests")
-            || shown.ends_with("/tests.rs")
-            || shown.starts_with("apps/fex-sonda/")
-        {
-            continue;
-        }
-        let text = fs::read_to_string(&path).unwrap();
-        let lines: Vec<usize> = before_the_tests_module(&text)
-            .lines()
-            .enumerate()
-            .filter(|(_, line)| starts_or_loads_code(line))
-            .map(|(number, _)| number + 1)
-            .collect();
+    for (shown, production) in what_may_run_with_the_persons_rights() {
+        let lines_that = |found: fn(&str) -> bool| -> Vec<usize> {
+            production
+                .lines()
+                .enumerate()
+                .filter(|(_, line)| found(line))
+                .map(|(number, _)| number + 1)
+                .collect()
+        };
+        let alone = lines_that(|line| names_a_program_or_library(without_comment(line)));
+        named.extend(alone.iter().map(|n| format!("{shown}:{n}")));
+        let lines = lines_that(starts_or_loads_code);
         let allowed = MAY_START_PROGRAMS
             .iter()
             .find(|(file, _)| shown == format!("crates/purifex-platform/{file}"));
@@ -406,6 +431,11 @@ fn only_the_listed_files_start_programs_or_load_libraries() {
             None => offenders.extend(lines.iter().map(|n| format!("{shown}:{n}"))),
         }
     }
+    assert!(
+        named.is_empty(),
+        "a program or library is named without its path, in no file may it be:\n{}",
+        named.join("\n")
+    );
     assert!(
         offenders.is_empty(),
         "start programs of Windows with `system_tools`, or add the file to MAY_START_PROGRAMS with its reason:\n{}",
@@ -432,6 +462,10 @@ fn every_way_of_naming_a_program_that_slipped_by_is_seen() {
         r#"w!("regedit")"#,
         r#"w!("nvml.dll")"#,
         r#"HSTRING::from("cmd.exe")"#,
+        r##"w!(r"regedit")"##,
+        r#"h!("cmd.exe")"#,
+        r##"h!(r"cmd.exe")"##,
+        r##"HSTRING::from(r"cmd.exe")"##,
         r#"let u = "https://x"; Command::new("reg")"#,
         "use std::process::Command as C;",
         "use std::process::{Command as C, Stdio};",
@@ -442,8 +476,14 @@ fn every_way_of_naming_a_program_that_slipped_by_is_seen() {
         r#"// Command::new("x")"#,
         "use std::os::windows::process::CommandExt;",
         r#"w!("Purifex")"#,
+        r##"w!(r"C:\Windows\regedit.exe")"##,
         r#"name.ends_with(".exe")"#,
     ] {
         assert!(!starts_or_loads_code(harmless), "{harmless}");
     }
+    // In a listed file (`regedit.rs`) the first rule only marks it as used: this one still
+    // refuses the line.
+    assert!(names_a_program_or_library(
+        r#"ShellExecuteW(None, verb, w!("cmd.exe"))"#
+    ));
 }

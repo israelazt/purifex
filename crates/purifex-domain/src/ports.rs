@@ -168,6 +168,9 @@ pub trait CleanupStore {
     /// What puts a removed thing back where it was (it must not exist there now). It takes
     /// nothing of the store, so it can run off the thread of the window.
     fn restorer(&self) -> PutBack<crate::cleanup_log::CleanupEntry>;
+    /// Whether the copy of a removal is no longer in the quarantine and there is something
+    /// where it was taken from. It tells what went back without being written down.
+    fn settled_outside(&self, entry: &crate::cleanup_log::CleanupEntry) -> bool;
     fn entries(&self) -> Result<Vec<crate::cleanup_log::CleanupEntry>, String>;
     fn append(&mut self, entry: &crate::cleanup_log::CleanupEntry) -> Result<(), String>;
     /// Keeps what was known of an app when its uninstaller was started (afterwards

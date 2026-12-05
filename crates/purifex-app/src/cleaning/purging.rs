@@ -3,7 +3,7 @@
 //! ever a copy inside the quarantine folder (the store refuses anything else), and every
 //! deletion is a line of the log, so the history says what can no longer be put back.
 
-use purifex_domain::cleanup_log::{next_seq, CleanupEntry, CleanupState};
+use purifex_domain::cleanup_log::{next_seq, went_back_alone, CleanupEntry, CleanupState};
 use purifex_domain::date::Date;
 use purifex_domain::quarantine::{expired, open_removals, PurgeReport, QuarantineInfo};
 
@@ -38,6 +38,23 @@ impl Cleaning {
     pub fn expire_quarantine(&mut self) -> Result<PurgeReport, String> {
         let today = self.today().ok_or("esta versión no tiene reloj")?;
         self.purge(Which::Expired(today), true)
+    }
+
+    /// Writes down the removals that are back in their place without a line that says so: the
+    /// window was closed while they went back. Only what can be seen on the disk
+    /// (`went_back_alone`). It runs before anything expires.
+    pub fn settle_put_back(&mut self) -> Result<Vec<CleanupEntry>, String> {
+        let store = self.store()?;
+        let log = store.entries()?;
+        let back: Vec<CleanupEntry> = open_removals(&log)
+            .into_iter()
+            .filter(|e| went_back_alone(e.trace.kind) && store.settled_outside(e))
+            .cloned()
+            .collect();
+        for entry in &back {
+            self.note_restored(entry)?;
+        }
+        Ok(back)
     }
 
     fn purge(&mut self, which: Which, confirmed: bool) -> Result<PurgeReport, String> {
@@ -88,7 +105,7 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use purifex_domain::app_traces::Trace;
+    use purifex_domain::app_traces::{Trace, TraceKind};
     use purifex_domain::quarantine::QUARANTINE_DAYS;
 
     use super::*;
@@ -201,6 +218,21 @@ mod tests {
             2,
             "the fresh one and the undated one stay"
         );
+    }
+
+    #[test]
+    fn what_is_back_in_its_place_is_written_down_once_and_a_key_never_is() {
+        let (mut c, log) = quarantine_with(&[(1, Some(1)), (2, Some(1)), (3, Some(1))]);
+        log.borrow_mut().entries[1].trace.kind = TraceKind::RegistryKey;
+        log.borrow_mut().outside = vec![1, 2];
+        let seqs: Vec<u64> = c.settle_put_back().unwrap().iter().map(|e| e.seq).collect();
+        assert_eq!(seqs, [1], "the key's copy stays: it cannot be told");
+        let last = log.borrow().entries.last().cloned().unwrap();
+        assert_eq!(
+            (last.state, last.settles),
+            (CleanupState::Restored, Some(1))
+        );
+        assert!(c.settle_put_back().unwrap().is_empty());
     }
 
     #[test]

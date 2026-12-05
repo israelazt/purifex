@@ -38,37 +38,13 @@ use crate::recorder::{Recorder, Recording, WatchOptions};
 use crate::scanner::Scanner;
 use crate::trace_search::TraceSearch;
 
-/// The services of the application over real (or fake) ports.
-pub struct App<I, C, S, C2, F, A> {
-    scanner: Scanner<I, C>,
-    recorder: Recorder<S, C2, F>,
-    archive: Archive<A>,
-    fixer: Fixer,
-    offering: Offering,
-    device_read: crate::device_read::DeviceRead,
-    disk: DiskScans,
-    trace_search: TraceSearch,
-    restore_run: crate::restore_run::RestoreRun,
-    uninstall_prep: crate::uninstall_prep::UninstallPrep,
-    candidates: Candidates,
-    opener: Option<Box<dyn UrlOpener>>,
-    folder_opener: Option<Box<dyn purifex_domain::ports::FolderOpener>>,
-    registry_viewer: Option<Box<dyn purifex_domain::ports::RegistryViewer>>,
-    app_list_store: Option<Box<dyn purifex_domain::ports::AppListStore>>,
-    window_picker: Option<Box<dyn purifex_domain::ports::WindowPicker>>,
-    inventory: Option<Box<dyn AppInventory>>,
-    cleaning: Cleaning,
-    monitoring: crate::monitoring::Monitoring,
-    startup: Option<Box<dyn purifex_domain::ports::StartupSource>>,
-    elevation: Option<Box<dyn Elevation>>,
-}
-
 mod builders;
 mod contract;
 mod startup;
 mod tracing;
 
-pub use contract::{RestorePolled, Services, TracesPolled, UninstallPolled};
+pub use builders::App;
+pub use contract::{RestoreLeft, RestorePolled, Services, TracesPolled, UninstallPolled};
 
 impl<I, C, S, C2, F, A> Services for App<I, C, S, C2, F, A>
 where
@@ -423,6 +399,14 @@ where
 
     fn poll_restore(&mut self) -> RestorePolled {
         self.restore_run.poll(&mut self.cleaning)
+    }
+
+    fn stop_restore(&mut self) -> RestoreLeft {
+        self.restore_run.stop()
+    }
+
+    fn settle_put_back(&mut self) -> Result<Vec<CleanupEntry>, String> {
+        self.cleaning.settle_put_back()
     }
 
     fn backups(&self) -> Result<Vec<BackupEntry>, String> {

@@ -1,9 +1,33 @@
 //! How the services are put together: `new` and the `with_*` that give each optional part.
 
 use purifex_domain::apps::InstalledApp;
-use purifex_domain::ports::{AppInventory, Elevation, UrlOpener};
 
 use super::*;
+
+/// The services of the application over real (or fake) ports.
+pub struct App<I, C, S, C2, F, A> {
+    pub(super) scanner: Scanner<I, C>,
+    pub(super) recorder: Recorder<S, C2, F>,
+    pub(super) archive: Archive<A>,
+    pub(super) fixer: Fixer,
+    pub(super) offering: Offering,
+    pub(super) device_read: crate::device_read::DeviceRead,
+    pub(super) disk: DiskScans,
+    pub(super) trace_search: TraceSearch,
+    pub(super) restore_run: crate::restore_run::RestoreRun,
+    pub(super) uninstall_prep: crate::uninstall_prep::UninstallPrep,
+    pub(super) candidates: Candidates,
+    pub(super) opener: Option<Box<dyn UrlOpener>>,
+    pub(super) folder_opener: Option<Box<dyn purifex_domain::ports::FolderOpener>>,
+    pub(super) registry_viewer: Option<Box<dyn purifex_domain::ports::RegistryViewer>>,
+    pub(super) app_list_store: Option<Box<dyn purifex_domain::ports::AppListStore>>,
+    pub(super) window_picker: Option<Box<dyn purifex_domain::ports::WindowPicker>>,
+    pub(super) inventory: Option<Box<dyn AppInventory>>,
+    pub(super) cleaning: Cleaning,
+    pub(super) monitoring: crate::monitoring::Monitoring,
+    pub(super) startup: Option<Box<dyn purifex_domain::ports::StartupSource>>,
+    pub(super) elevation: Option<Box<dyn Elevation>>,
+}
 
 impl<I, C, S, C2, F, A> App<I, C, S, C2, F, A> {
     pub fn new(scanner: Scanner<I, C>, recorder: Recorder<S, C2, F>, archive: Archive<A>) -> Self {

@@ -1,7 +1,7 @@
 //! The contract: everything the window, the command line and the MCP server may ask for.
 
 use crate::cleaning::RestoreAsk;
-pub use crate::restore_run::Polled as RestorePolled;
+pub use crate::restore_run::{Left as RestoreLeft, Polled as RestorePolled};
 use purifex_domain::app_traces::Trace;
 use purifex_domain::junk::{JunkItem, JunkKind, JunkOutcome};
 use purifex_domain::monitor::InstallLog;
@@ -159,6 +159,11 @@ pub trait Services {
     fn start_restore(&mut self, ask: &RestoreAsk) -> Result<(), String>;
     /// Writes down what has gone back since the last call. It never waits.
     fn poll_restore(&mut self) -> RestorePolled;
+    /// No other step of the putting back starts after this; says what was left.
+    fn stop_restore(&mut self) -> RestoreLeft;
+    /// Writes down the removals that went back without a line that says so (the window was
+    /// closed meanwhile), and returns them.
+    fn settle_put_back(&mut self) -> Result<Vec<CleanupEntry>, String>;
     /// Deletes for good what the quarantine holds; without `confirmed` it only says how much.
     fn empty_quarantine(&mut self, confirmed: bool) -> Result<PurgeReport, String>;
     /// Lets go of what has been in the quarantine for seven days.

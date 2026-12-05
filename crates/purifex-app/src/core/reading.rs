@@ -102,22 +102,39 @@ impl Core {
         if self.model.quarantine.is_some() {
             return;
         }
-        if !std::mem::replace(&mut self.expired_checked, true) {
-            match self.services.expire_quarantine() {
-                Ok(report) if report.purged > 0 => {
-                    self.model.message = Some(format!(
-                        "Se soltaron de la cuarentena los restos que llevaban {QUARANTINE_DAYS} días: {}",
-                        report.to_text()
-                    ));
-                }
-                Ok(_) => {}
-                Err(error) => log_warn!("the quarantine could not be tidied: {error}"),
-            }
+        // Not while things are going back: they would be written down twice.
+        if self.model.restoring.is_none() && !std::mem::replace(&mut self.expired_checked, true) {
+            self.tidy_quarantine();
         }
         self.model.quarantine = Some(self.services.quarantine().unwrap_or_else(|error| {
             log_warn!("the quarantine could not be read: {error}");
             QuarantineInfo::default()
         }));
+    }
+
+    /// Writes down what went back while Purifex was closing and lets go of what expired, and
+    /// tells the person both.
+    fn tidy_quarantine(&mut self) {
+        let mut said = Vec::new();
+        match self.services.settle_put_back() {
+            Ok(back) if !back.is_empty() => said.push(format!(
+                "Al cerrar Purifex quedaron cosas devolviéndose: {} ya estaban en su sitio y ahora el historial lo dice.",
+                back.len()
+            )),
+            Ok(_) => {}
+            Err(error) => log_warn!("what went back could not be written down: {error}"),
+        }
+        match self.services.expire_quarantine() {
+            Ok(report) if report.purged > 0 => said.push(format!(
+                "Se soltaron de la cuarentena los restos que llevaban {QUARANTINE_DAYS} días: {}",
+                report.to_text()
+            )),
+            Ok(_) => {}
+            Err(error) => log_warn!("the quarantine could not be tidied: {error}"),
+        }
+        if !said.is_empty() {
+            self.model.message = Some(said.join(" "));
+        }
     }
 
     /// Picks up the search for traces if it has moved. It never waits. Returns whether the

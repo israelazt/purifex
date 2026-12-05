@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::app_traces::{Trace, TraceGroup};
+use crate::app_traces::{Trace, TraceGroup, TraceKind};
 use crate::date::Date;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +61,13 @@ pub fn is_purged(entries: &[CleanupEntry], seq: u64) -> bool {
     entries
         .iter()
         .any(|e| e.state == CleanupState::Purged && e.settles == Some(seq))
+}
+
+/// Whether it can be told, looking at the disk, that a removal of this kind went back. Only
+/// for what goes back with a move: the copy leaves the quarantine. A key or a task is
+/// imported from a copy that stays there, so there is nothing to look at.
+pub fn went_back_alone(kind: TraceKind) -> bool {
+    matches!(kind, TraceKind::Folder | TraceKind::File)
 }
 
 /// The next number for a line.
@@ -488,7 +495,18 @@ mod tests {
         assert!(ValueCopy::from_json("{rota").is_err());
     }
 
-    use crate::app_traces::TraceKind;
+    #[test]
+    fn only_what_goes_back_with_a_move_can_be_seen_to_have_gone_back() {
+        assert!(went_back_alone(TraceKind::Folder) && went_back_alone(TraceKind::File));
+        for copy_stays in [
+            TraceKind::RegistryKey,   // imported from its .reg, which stays
+            TraceKind::RegistryValue, // written from its .json, which stays
+            TraceKind::Task,          // created from its .xml, which stays
+            TraceKind::PathEntry,     // added from its .json, which stays
+        ] {
+            assert!(!went_back_alone(copy_stays), "{copy_stays:?}");
+        }
+    }
 
     fn entry(seq: u64, state: CleanupState, settles: Option<u64>) -> CleanupEntry {
         CleanupEntry {

@@ -1742,6 +1742,56 @@ mod tests {
         assert_eq!(log.entries.len(), log.removed.len());
     }
 
+    /// Two removals of folders in the quarantine, and a putting back that takes `each_ms`.
+    fn putting_back_slowly(each_ms: u64) -> AppsFixture {
+        let held = [1, 2].map(|seq| {
+            let mut entry = removal(seq, 1);
+            entry.trace.location = format!(r"C:\x\{seq}");
+            entry
+        });
+        let mut fixture = apps_page_holding(held.to_vec());
+        fixture.log.borrow_mut().restore_delay_ms = each_ms;
+        fixture.core.apply(Action::RestoreApp("Discord".into()));
+        fixture
+    }
+
+    /// The numbers of the removals the log says were put back.
+    fn noted_as_back(entries: &[purifex_domain::cleanup_log::CleanupEntry]) -> Vec<u64> {
+        entries.iter().filter_map(|e| e.settles).collect()
+    }
+
+    #[test]
+    fn what_goes_back_after_the_closing_limit_is_written_down_the_next_time() {
+        let AppsFixture { mut core, log, .. } = putting_back_slowly(300);
+        core.close_within(Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(900));
+        let back = log.borrow().restored.lock().unwrap().clone();
+        assert_eq!(back.len(), 1, "no step starts after the closing");
+        assert!(noted_as_back(&log.borrow().entries).is_empty());
+        // What opening again finds on the disk.
+        let outside = back.iter().map(|at| if at.ends_with('1') { 1 } else { 2 });
+        log.borrow_mut().outside = outside.collect();
+        (core.expired_checked, core.model.quarantine) = (false, None);
+        core.model.restoring = None;
+        core.read_quarantine();
+        assert_eq!(noted_as_back(&log.borrow().entries).len(), back.len());
+        let said = core.model().message.clone().unwrap_or_default();
+        assert!(said.contains("1 ya estaban en su sitio"), "{said}");
+    }
+
+    #[test]
+    fn once_the_putting_back_is_stopped_no_other_step_starts() {
+        let AppsFixture { mut core, log, .. } = putting_back_slowly(150);
+        std::thread::sleep(Duration::from_millis(30));
+        let left = core.services.stop_restore();
+        assert_eq!(left.not_started, 1);
+        assert!(left
+            .running
+            .is_some_and(|step| step.starts_with("removal #")));
+        std::thread::sleep(Duration::from_millis(500));
+        assert_eq!(log.borrow().restored.lock().unwrap().len(), 1);
+    }
+
     #[test]
     fn closing_while_putting_back_writes_down_what_went_back() {
         let AppsFixture { mut core, log, .. } =

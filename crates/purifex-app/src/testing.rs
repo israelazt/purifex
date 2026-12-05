@@ -323,6 +323,8 @@ pub struct CleanLog {
     pub restored: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
     /// How long Windows takes to put one back.
     pub restore_delay_ms: u64,
+    /// The removals whose copy is no longer in the quarantine and are in their place.
+    pub outside: Vec<u64>,
     pub entries: Vec<purifex_domain::cleanup_log::CleanupEntry>,
     pub remembered: Vec<purifex_domain::apps::InstalledApp>,
     /// Locations that refuse to be removed (in use).
@@ -398,6 +400,9 @@ impl purifex_domain::ports::CleanupStore for FakeCleaning {
             restored.lock().unwrap().push(entry.trace.location.clone());
             Ok(())
         })
+    }
+    fn settled_outside(&self, entry: &purifex_domain::cleanup_log::CleanupEntry) -> bool {
+        self.0.borrow().outside.contains(&entry.seq)
     }
     fn entries(&self) -> Result<Vec<purifex_domain::cleanup_log::CleanupEntry>, String> {
         Ok(self.0.borrow().entries.clone())

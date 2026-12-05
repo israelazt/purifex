@@ -32,9 +32,18 @@ impl Core {
         if self.removing.take().is_some() {
             log_warn!("closed before every trace was moved: the rest stay where they were");
         }
-        if let Some(whose) = &self.model.restoring {
-            log_warn!("closed while putting back {whose}: look in the history for what went back");
-        }
+        self.stop_putting_back();
+    }
+
+    /// No other step starts. What has already gone back is written down now; the step that is
+    /// running is looked for on the disk the next time Purifex opens.
+    fn stop_putting_back(&mut self) {
+        let Some(whose) = self.model.restoring.clone() else {
+            return;
+        };
+        let left = self.services.stop_restore();
+        self.poll_restore();
+        log_warn!("closed while putting back {whose}: {left}");
     }
 
     fn half_done(&self) -> bool {

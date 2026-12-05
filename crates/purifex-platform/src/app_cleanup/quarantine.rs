@@ -287,6 +287,12 @@ impl CleanupStore for LocalCleanup {
         Arc::new(put_back)
     }
 
+    fn settled_outside(&self, entry: &CleanupEntry) -> bool {
+        // A copy that cannot even be looked at is not taken for gone.
+        matches!(Path::new(&entry.kept).try_exists(), Ok(false))
+            && Path::new(&entry.trace.location).exists()
+    }
+
     fn entries(&self) -> Result<Vec<CleanupEntry>, String> {
         let path = self.log()?;
         let text = match fs::read_to_string(&path) {
@@ -382,6 +388,22 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn a_moved_folder_counts_as_back_only_when_its_copy_left_and_its_place_is_taken() {
+        let work = temp("settled");
+        let place = work.join("App");
+        fs::create_dir_all(&place).unwrap();
+        let mut store = LocalCleanup::in_dir(work.join("Purifex"));
+        let t = trace(TraceKind::Folder, &place.to_string_lossy());
+        let removed = entry(1, t.clone(), store.remove(&t, 1).unwrap());
+        assert!(!store.settled_outside(&removed), "still in the quarantine");
+        store.restorer()(&removed).unwrap();
+        assert!(store.settled_outside(&removed));
+        fs::remove_dir_all(&place).unwrap();
+        assert!(!store.settled_outside(&removed), "gone from both: not back");
+        let _ = fs::remove_dir_all(&work);
     }
 
     fn trace(kind: TraceKind, location: &str) -> Trace {

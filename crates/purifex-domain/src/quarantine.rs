@@ -128,12 +128,14 @@ impl QuarantineInfo {
             text.push_str(&format!(" El más antiguo es del {day}."));
         }
         if let Some(next) = &self.next {
+            // Registry entries have no size to speak of.
+            let size = match next.bytes {
+                0 => String::new(),
+                bytes => format!(" ({})", size_text(Some(bytes.div_ceil(1024)))),
+            };
             text.push_str(&format!(
-                " El {} se borran para siempre {} ({}), sobre todo de {}.",
-                next.day,
-                next.items,
-                size_text(Some(next.bytes.div_ceil(1024))),
-                next.mostly
+                " El {} se borran para siempre {}{size}, sobre todo de {}.",
+                next.day, next.items, next.mostly
             ));
         }
         text

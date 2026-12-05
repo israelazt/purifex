@@ -15,10 +15,14 @@ pub enum WindowsTool {
     Rundll32,
     Powershell,
     Regedit,
+    Regsvr32,
+    Wscript,
+    Cscript,
+    Wusa,
 }
 
 impl WindowsTool {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 12] = [
         Self::Cmd,
         Self::Reg,
         Self::Schtasks,
@@ -27,6 +31,10 @@ impl WindowsTool {
         Self::Rundll32,
         Self::Powershell,
         Self::Regedit,
+        Self::Regsvr32,
+        Self::Wscript,
+        Self::Cscript,
+        Self::Wusa,
     ];
 
     /// Where it is, below the folder of Windows.
@@ -40,6 +48,10 @@ impl WindowsTool {
             Self::Rundll32 => r"System32\rundll32.exe",
             Self::Powershell => r"System32\WindowsPowerShell\v1.0\powershell.exe",
             Self::Regedit => "regedit.exe",
+            Self::Regsvr32 => r"System32\regsvr32.exe",
+            Self::Wscript => r"System32\wscript.exe",
+            Self::Cscript => r"System32\cscript.exe",
+            Self::Wusa => r"System32\wusa.exe",
         }
     }
 

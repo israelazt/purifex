@@ -85,7 +85,7 @@ fn how_to_start(app: &InstalledApp, elevated: bool) -> Result<Start, String> {
     };
     if must_not_be_searched(&app.id, &program, elevated) {
         return Err(format!(
-            "el desinstalador se nombra sin su ruta ({program}): con permisos de administrador Purifex no lo busca ni lo ejecuta"
+            "el desinstalador se nombra sin su ruta ({program}): con permisos de administrador Purifex no lo busca ni lo ejecuta. Para esta, abre Purifex sin permisos de administrador, o quítala desde Configuración > Aplicaciones."
         ));
     }
     if is_batch(&program) {
@@ -210,6 +210,20 @@ mod tests {
             let start = how_to_start(&app(Some(command)), false).unwrap();
             assert_eq!(missing_program(&start.program), None, "{command}");
         }
+    }
+
+    #[test]
+    fn with_permission_a_known_tool_goes_by_its_whole_path_and_the_rest_are_told_what_to_do() {
+        let library = app(Some(r#"regsvr32 /u /s "C:\X\a.dll""#));
+        let start = how_to_start(&library, true).unwrap();
+        assert_eq!(start.program, whole(WindowsTool::Regsvr32));
+        let winget = app(Some("winget uninstall x"));
+        let Err(why) = how_to_start(&winget, true) else {
+            panic!("winget is not refused");
+        };
+        assert!(why.contains("sin su ruta"), "{why}");
+        assert!(why.contains("sin permisos de administrador"), "{why}");
+        assert!(why.contains("Configuración > Aplicaciones"), "{why}");
     }
 
     #[test]

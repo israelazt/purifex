@@ -240,7 +240,8 @@ impl Core {
             | self.check_watch()
             | self.poll_traces()
             | self.remove_some()
-            | self.poll_restore();
+            | self.poll_restore()
+            | self.resume_batch();
         if !self.missing() {
             // Only work in the background is going: nothing to read, nothing blocks.
             self.pending = self.still_polling();
@@ -1797,7 +1798,7 @@ mod tests {
         let (mut c, log) = removing_slowly(60);
         c.apply(Action::RestoreApp("OBS Studio".into()));
         let said = c.model().error.clone().unwrap_or_default();
-        assert!(said.contains("todavía se está quitando"), "{said}");
+        assert!(said.contains("un borrado en marcha"), "{said}");
         assert!(c.model().restoring.is_none());
         assert!(log.borrow().restored.lock().unwrap().is_empty());
     }
@@ -1817,6 +1818,71 @@ mod tests {
         core.apply(Action::RetryUninstall("HKLM64:Discord".into()));
         settle(&mut core);
         assert!(!log.borrow().launched.is_empty());
+    }
+
+    /// What the person is told when they ask to put back with something under way, after
+    /// checking that nothing started.
+    fn refused_to_put_back(c: &mut Core) -> String {
+        c.apply(Action::RestoreApp("Discord".into()));
+        assert!(c.model().restoring.is_none());
+        c.model().error.clone().unwrap_or_default()
+    }
+
+    #[test]
+    fn nothing_is_put_back_while_an_uninstaller_is_open() {
+        let AppsFixture { mut core, log, .. } =
+            apps_page_with(vec![removal(1, 1)], administrator());
+        core.apply(Action::AskUninstall("HKLM64:Discord".into()));
+        core.apply(Action::Confirm);
+        prepared(&mut core);
+        assert!(core.model().waiting);
+        let said = refused_to_put_back(&mut core);
+        assert!(said.contains("un desinstalador abierto"), "{said}");
+        assert!(log.borrow().restored.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn nothing_is_put_back_while_an_installer_is_watched() {
+        let (mut c, ..) = monitor_core();
+        c.apply(Action::MonitorStart);
+        let said = refused_to_put_back(&mut c);
+        assert!(said.contains("una instalación vigilada"), "{said}");
+    }
+
+    /// A batch of two apps with the first uninstaller open.
+    fn batch_waiting_for_the_first() -> (
+        Core,
+        std::rc::Rc<std::cell::RefCell<crate::testing::CleanLog>>,
+    ) {
+        let (mut c, _, log) = batch_core();
+        for id in ["HKLM64:Alpha", "HKLM64:Beta"] {
+            c.apply(Action::ToggleMark(id.into()));
+        }
+        c.apply(Action::AskUninstallMarked);
+        c.apply(Action::Confirm);
+        prepared(&mut c);
+        (c, log)
+    }
+
+    #[test]
+    fn nothing_is_put_back_while_a_batch_runs() {
+        let (mut c, _) = batch_waiting_for_the_first();
+        let said = refused_to_put_back(&mut c);
+        assert!(said.contains("una desinstalación en lote"), "{said}");
+    }
+
+    #[test]
+    fn a_batch_opens_no_other_uninstaller_while_things_go_back() {
+        let (mut c, log) = batch_waiting_for_the_first();
+        // No action leads here (nothing is put back during a batch): the state is set by hand.
+        c.model.restoring = Some("Discord".into());
+        c.batch_step(purifex_domain::batch::BatchResult::Uninstalled);
+        assert!(c.model().preparing.is_none() && c.batch_held() && c.batch_running());
+        assert_eq!(log.borrow().launched, ["Alpha"]);
+        // Nothing is really going back, so the next look ends the wait and the batch goes on.
+        c.tick();
+        prepared(&mut c);
+        assert_eq!(log.borrow().launched, ["Alpha", "Beta"]);
     }
 
     #[test]

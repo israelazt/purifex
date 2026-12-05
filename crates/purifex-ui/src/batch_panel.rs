@@ -19,7 +19,7 @@ const LINE_H: f32 = 34.0;
 pub(crate) fn batch_panel(c: &mut Canvas, m: &Model, area: Rect, y: f32) -> f32 {
     match &m.batch {
         Some(batch) if batch.finished() => summary(c, batch, area, y),
-        Some(batch) => progress(c, batch, area, y),
+        Some(batch) => progress(c, batch, m.restoring.is_some(), area, y),
         None if !m.marked.is_empty() => marked_bar(c, m.marked.len(), area, y),
         None => 0.0,
     }
@@ -77,7 +77,7 @@ fn marked_bar(c: &mut Canvas, count: usize, area: Rect, y: f32) -> f32 {
 }
 
 /// Which app the batch is on and how many are done; the only button lets go.
-fn progress(c: &mut Canvas, batch: &Batch, area: Rect, y: f32) -> f32 {
+fn progress(c: &mut Canvas, batch: &Batch, going_back: bool, area: Rect, y: f32) -> f32 {
     let rect = Rect::new(area.x, y, area.w, 84.0);
     panel(c, rect);
     c.icon("trash-2", rect.x + 18.0, rect.y + 18.0, 18.0, theme::AMBER);
@@ -95,13 +95,18 @@ fn progress(c: &mut Canvas, batch: &Batch, area: Rect, y: f32) -> f32 {
     } else {
         format!("después, {waiting} más")
     };
+    let doing = if going_back && batch.current.is_none() {
+        format!("Esperando a que termine de devolver para abrir el siguiente ({next}).")
+    } else {
+        format!("Termina el desinstalador de {now} en su ventana ({next}).")
+    };
     let stop = "Dejar de esperar";
     let stop_w = button_width(c, stop);
     c.paragraph(
         rect.x + 46.0,
         rect.y + 40.0,
         rect.w - stop_w - 100.0,
-        &format!("Termina el desinstalador de {now} en su ventana ({next})."),
+        &doing,
         theme::mono(12.0, theme::TEXT_2),
         Some(2),
     );

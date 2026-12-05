@@ -80,6 +80,11 @@ impl Core {
             if batch.queue.is_empty() || batch.cancelled {
                 return self.batch_ended();
             }
+            // No uninstaller opens while things go back: `resume_batch` does it afterwards.
+            if self.model.restoring.is_some() {
+                self.pending = true;
+                return;
+            }
             let id = batch.queue.remove(0);
             match self.prepare_listed(&id) {
                 Ok(name) => {
@@ -101,6 +106,30 @@ impl Core {
                 }
             }
         }
+    }
+
+    /// Whether the batch has apps left and none under way: it waits for the putting back.
+    pub(super) fn batch_held(&self) -> bool {
+        self.batch_preparing.is_none()
+            && self
+                .model
+                .batch
+                .as_ref()
+                .is_some_and(|b| b.current.is_none() && !b.queue.is_empty() && !b.cancelled)
+    }
+
+    /// Goes on with a batch that was waiting, once nothing is going back. Returns whether the
+    /// model changed.
+    pub(super) fn resume_batch(&mut self) -> bool {
+        if !self.batch_held() || self.model.restoring.is_some() {
+            return false;
+        }
+        // Putting back a registration clears the list: the next app is looked up in it.
+        if self.model.apps.is_none() {
+            self.model.apps = self.services.apps().ok();
+        }
+        self.start_next();
+        true
     }
 
     /// Starts preparing the listed app of this id; returns its name.

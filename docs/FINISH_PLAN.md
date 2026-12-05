@@ -154,6 +154,10 @@ están en ese plan, en su bloque 4.
   datos cambia de sitio, anota como devuelto lo que no lo está y deja su copia sin listar.
   *Hecho cuando* una copia que no está dentro de la cuarentena del almacén nunca cuenta como
   devuelta.
+- **F1.22** (baja, visto al hacer F1.18) Si un desinstalador se cierra y deja la app instalada,
+  Purifex sigue esperando, así que devolver responde «hay un desinstalador abierto» aunque ya no
+  lo esté. *Hecho cuando* en ese caso el mensaje dice que pulse «Dejar de esperar», o devolver
+  deja de esperar por su cuenta (decidirlo en la revisión).
 
 Visto y correcto: quitar `was_forced` (F1.2). Su único uso era decidir si se aplicaba la regla,
 y la regla ahora vale siempre, así que guardar ese dato no serviría de nada. La excepción
@@ -267,3 +271,5 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 - 2026-12-05 · Bloque 1 de `F1_FIXES_PLAN.md` (F1.9–F1.12) listo para la revisión de Opus.
 - 2026-12-05 · Revisión del bloque 1 de `F1_FIXES_PLAN.md` (Opus), diff `ce1f7ef..1704dfe`: comprobación en verde (sin la prueba de punta a punta). Cinco tareas nuevas, de F1.17 a F1.21; F1.17 (con su solución) y F1.18 están probadas con pruebas de usar y tirar, ya quitadas. Bien hecho: `settle_put_back` con claves y tareas, la parada del hilo bajo el mismo cerrojo, la lista sin `_` de `changes_the_computer` (las «no cambia nada» están bien puestas) y el test de `nvml`. F3.1 espera a F1.17 y F1.18.
 - 2026-12-05 · F1.17 hecho: `apps/purifex/build.rs` enlaza con `/DEPENDENTLOADFLAG:0x800`. `tests/dll_planting.rs` fallaba sin la bandera (`0xC000012F` en los dos binarios) y pasa con ella. Corrige la línea de F1.10 y lo que dice el commit `eb4e08d`: hasta ahora solo no se buscaban junto al programa las DLL cargadas después de `main`; las importadas, desde esta tarea. Ejecución real del release en una carpeta de datos aparte: la ventana abre y responde, la GPU se lee, y el proceso carga el controlador de vídeo de NVIDIA (`nvwgf2umx.dll`, del `DriverStore`) con `d2d1`, `d3d11`, `dxgi` y `dwmapi` de `System32`. No hay página «Rendimiento»: las capturas son de Estado general y Partidas. `build.rs` entró en las excepciones de `println!` con su motivo.
+- 2026-12-05 · F1.18 hecho: devolver espera también con un lote, un desinstalador abierto o una instalación vigilada, y el mensaje nombra lo que hay a medias; la prueba de F1.12 comprueba el mensaje nuevo. Un lote con apps pendientes no abre la siguiente mientras se devuelve, y su panel lo dice. Como avisaba el plan, el paso 1 ya impide empezar a devolver y después un lote, así que ese caso se cubre con la prueba de `start_next`, poniendo el estado a mano. Visto, sin tocar: si un desinstalador se cierra y la app sigue instalada, la espera continúa y devolver queda en «Espera» hasta pulsar «Dejar de esperar» (tarea nueva F1.22).
+- 2026-12-05 · Listo para F3.1 (F1.17 y F1.18 hechas).

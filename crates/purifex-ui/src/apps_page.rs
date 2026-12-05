@@ -441,6 +441,22 @@ mod tests {
     }
 
     #[test]
+    fn a_batch_waiting_for_the_putting_back_says_so_instead_of_naming_an_uninstaller() {
+        use purifex_domain::batch::Batch;
+        let mut m = model();
+        m.batch = Some(Batch::new(vec!["HKLM64:B".into()], None));
+        m.restoring = Some("Discord".into());
+        let (texts, actions) = render(&m);
+        assert!(
+            texts
+                .iter()
+                .any(|t| t.starts_with("Esperando a que termine")),
+            "{texts:?}"
+        );
+        assert!(actions.contains(&Action::StopWaiting));
+    }
+
+    #[test]
     fn only_apps_that_may_be_uninstalled_have_a_check_and_checked_ones_get_the_bar() {
         use purifex_domain::batch::{Batch, BatchEntry, BatchResult};
         let (_, actions) = render(&model());

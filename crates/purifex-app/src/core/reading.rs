@@ -273,5 +273,6 @@ impl Core {
             || self.model.restoring.is_some()
             || (self.reading_devices && self.model.page == Page::Fixes)
             || self.model.preparing.is_some()
+            || self.batch_held()
     }
 }

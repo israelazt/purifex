@@ -15,6 +15,7 @@ mod actions;
 mod apps;
 mod batch;
 mod disk;
+mod fixing;
 mod hunting;
 mod junk;
 mod monitoring;
@@ -139,6 +140,9 @@ impl Core {
             return;
         };
         self.model.error = None;
+        if let Some(resume) = self.fix_needing_permission(&confirm) {
+            return self.restart_for_fix(&resume);
+        }
         let result = match confirm {
             Confirm::Apply(id) => self.services.apply_fix(&id, true, false),
             Confirm::Undo(seq) => self.services.undo_fix(seq, true),

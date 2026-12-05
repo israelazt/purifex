@@ -299,7 +299,7 @@ pub fn draw(c: &mut Canvas, m: &Model, area: Rect) -> f32 {
         "Arreglos",
         "cada cambio se explica, se anota y se puede deshacer",
         "Arreglos",
-        "Purifex solo propone un arreglo cuando una partida medida lo justifica. Nada se cambia sin que lo confirmes, y todo se puede deshacer.",
+        "Purifex solo propone un arreglo cuando algo medido en tu PC lo justifica. Nada se cambia sin que lo confirmes, y todo se puede deshacer.",
     );
     if let Some(error) = &m.error {
         y += page::error_box(c, Rect::new(area.x, y, area.w, 0.0), error);
@@ -331,7 +331,7 @@ pub fn draw(c: &mut Canvas, m: &Model, area: Rect) -> f32 {
             "No hay arreglos que proponer",
             theme::sans(15.0, theme::TEXT).bold(),
         );
-        c.paragraph(rect.x + 56.0, rect.y + 46.0, rect.w - 76.0, "Lo que se ha medido no los justifica. Graba una partida de al menos 2 minutos con purifex watch y vuelve aquí.", theme::mono(12.0, theme::TEXT_3), None);
+        c.paragraph(rect.x + 56.0, rect.y + 46.0, rect.w - 76.0, "Lo que se ha medido no los justifica. Para los de juegos, graba una partida de al menos 2 minutos con purifex watch.", theme::mono(12.0, theme::TEXT_3), None);
         y += rect.h + 16.0;
     }
     for proposal in fixes {

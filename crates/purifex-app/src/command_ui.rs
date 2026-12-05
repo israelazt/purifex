@@ -25,12 +25,17 @@ pub struct UiOptions {
     pub uninstall: Option<String>,
     /// The same for the forced uninstall of the app of this id.
     pub force_uninstall: Option<String>,
+    /// The same for applying the fix of this id.
+    pub apply_fix: Option<String>,
+    /// The same for undoing the change of this number.
+    pub undo_fix: Option<u64>,
 }
 
 /// The options of `ui`, after the word.
 pub fn parse<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<UiOptions, String> {
     let (mut path, mut page, mut size, mut scale) = (None, Page::Overview, (1440.0, 900.0), 1.0f32);
     let (mut find_traces, mut uninstall, mut force_uninstall) = (None, None, None);
+    let (mut apply_fix, mut undo_fix) = (None, None);
     while let Some(arg) = args.next() {
         let mut value = |name: &str| {
             args.next()
@@ -46,6 +51,8 @@ pub fn parse<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<UiOptions, S
             "--force-uninstall" => {
                 force_uninstall = Some(value("--force-uninstall")?.to_string());
             }
+            "--apply-fix" => apply_fix = Some(value("--apply-fix")?.to_string()),
+            "--undo-fix" => undo_fix = Some(parse_change(value("--undo-fix")?)?),
             other => return Err(format!("opción desconocida: {other}")),
         }
     }
@@ -61,7 +68,15 @@ pub fn parse<'a>(mut args: impl Iterator<Item = &'a str>) -> Result<UiOptions, S
         find_traces,
         uninstall,
         force_uninstall,
+        apply_fix,
+        undo_fix,
     })
+}
+
+/// The number of a change of the history.
+fn parse_change(text: &str) -> Result<u64, String> {
+    text.parse()
+        .map_err(|_| format!("número de cambio no válido: {text}"))
 }
 
 /// The page named by `--page`.

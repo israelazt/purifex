@@ -9,6 +9,7 @@ use std::fmt::{self, Write};
 use serde::{Deserialize, Serialize};
 
 use crate::analysis::Analysis;
+use crate::bluetooth;
 use crate::diagnosis::limit;
 use crate::process_group::Group;
 
@@ -55,6 +56,9 @@ pub const CATALOG: [FixSpec; 1] = [FixSpec {
 }];
 
 pub fn spec(id: &str) -> Option<&'static FixSpec> {
+    if bluetooth::Choice::of(id).is_some() {
+        return Some(&bluetooth::SPEC);
+    }
     CATALOG.iter().find(|s| s.id == id)
 }
 

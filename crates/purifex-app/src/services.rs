@@ -106,12 +106,16 @@ where
     }
 
     fn fixes(&self) -> Result<Vec<Proposal>, String> {
-        self.fixer.proposals(self.archive.latest().as_ref())
+        let latest = self.archive.latest();
+        self.fixer
+            .proposals(latest.as_ref(), &self.devices_for_fixes())
     }
 
     fn apply_fix(&mut self, id: &str, confirmed: bool, dry_run: bool) -> Result<FixReport, String> {
         let latest = self.archive.latest();
-        self.fixer.apply(id, latest.as_ref(), confirmed, dry_run)
+        let devices = self.devices_for_fixes();
+        self.fixer
+            .apply(id, latest.as_ref(), &devices, confirmed, dry_run)
     }
 
     fn undo_fix(&mut self, seq: u64, confirmed: bool) -> Result<FixReport, String> {

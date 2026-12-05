@@ -1,11 +1,13 @@
 //! The settings the fixes change, one adapter each, and the registry that finds
 //! the one a fix id names.
 
+mod bluetooth;
 mod history;
 mod lol_client;
 
 use std::path::PathBuf;
 
+use purifex_domain::bluetooth::Choice;
 use purifex_domain::fix::{SettingValue, LOL_CLOSE_CLIENT};
 use purifex_domain::ports::FixBackend;
 
@@ -49,6 +51,9 @@ fn unknown(id: &str) -> String {
 
 impl FixBackend for SystemFixes {
     fn current(&self, id: &str) -> Result<SettingValue, String> {
+        if let Some(choice) = Choice::of(id) {
+            return bluetooth::current(&choice);
+        }
         match id {
             LOL_CLOSE_CLIENT => self.lol()?.current(),
             _ => Err(unknown(id)),
@@ -56,6 +61,9 @@ impl FixBackend for SystemFixes {
     }
 
     fn blockers(&self, id: &str) -> Result<Vec<String>, String> {
+        if Choice::of(id).is_some() {
+            return Ok(Vec::new());
+        }
         match id {
             LOL_CLOSE_CLIENT => self.lol()?.blockers(),
             _ => Err(unknown(id)),
@@ -63,6 +71,9 @@ impl FixBackend for SystemFixes {
     }
 
     fn set(&mut self, id: &str, value: &SettingValue) -> Result<(), String> {
+        if let Some(choice) = Choice::of(id) {
+            return bluetooth::set(&choice, value);
+        }
         match id {
             LOL_CLOSE_CLIENT => self.lol()?.set(value),
             _ => Err(unknown(id)),

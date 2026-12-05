@@ -6,6 +6,8 @@
 //! put back; and nothing is changed without a line in the history.
 
 use purifex_domain::analysis::Analysis;
+use purifex_domain::bluetooth;
+use purifex_domain::device::Device;
 use purifex_domain::fix::{
     evidence_for, is_undone, spec, target_of, FixReport, HistoryEntry, HistoryState, Proposal,
     SettingValue, CATALOG,
@@ -64,11 +66,15 @@ impl Fixer {
         Self::new(Box::new(Nothing), Box::new(Nothing))
     }
 
-    /// The fixes worth offering now: those the last game justifies and whose
-    /// setting is not already as the fix leaves it. A setting that cannot be read
-    /// (the game is not installed) is left out.
-    pub fn proposals(&self, latest: Option<&Analysis>) -> Result<Vec<Proposal>, String> {
-        let mut out = Vec::new();
+    /// The fixes worth offering now: those the last game or the devices justify and
+    /// whose setting is not already as the fix leaves it. A setting that cannot be
+    /// read (the game is not installed) is left out.
+    pub fn proposals(
+        &self,
+        latest: Option<&Analysis>,
+        devices: &[Device],
+    ) -> Result<Vec<Proposal>, String> {
+        let mut out = self.for_devices(devices);
         for fix in CATALOG {
             let (Some(evidence), Some(target)) = (evidence_for(fix.id, latest), target_of(fix.id))
             else {
@@ -98,6 +104,33 @@ impl Fixer {
         Ok(out)
     }
 
+    /// What the devices of the computer justify.
+    fn for_devices(&self, devices: &[Device]) -> Vec<Proposal> {
+        let target = SettingValue::Text(bluetooth::OFF.into());
+        let proposal = |offer: bluetooth::Offer| {
+            let current = self
+                .backend
+                .current(&offer.id)
+                .inspect_err(|e| log_warn!("fix {}: {e}", offer.id))
+                .ok()
+                .filter(|current| *current != target)?;
+            Some(Proposal {
+                blockers: self.backend.blockers(&offer.id).unwrap_or_else(|e| vec![e]),
+                id: offer.id,
+                title: offer.title,
+                evidence: offer.evidence,
+                current,
+                target: target.clone(),
+                undo: bluetooth::SPEC.undo.into(),
+                needs_admin: bluetooth::SPEC.needs_admin,
+            })
+        };
+        bluetooth::offers(devices)
+            .into_iter()
+            .filter_map(proposal)
+            .collect()
+    }
+
     fn next_seq(entries: &[HistoryEntry]) -> u64 {
         entries.iter().map(|e| e.seq).max().unwrap_or(0) + 1
     }
@@ -108,11 +141,12 @@ impl Fixer {
         &mut self,
         id: &str,
         latest: Option<&Analysis>,
+        devices: &[Device],
         confirmed: bool,
         dry_run: bool,
     ) -> Result<FixReport, String> {
         let proposal = self
-            .proposals(latest)?
+            .proposals(latest, devices)?
             .into_iter()
             .find(|p| p.id == id)
             .ok_or_else(|| format!("«{id}» no está propuesto ahora: solo se aplica lo que lo que se ha medido justifica (mira `purifex fixes`)"))?;
@@ -244,6 +278,28 @@ impl Fixer {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn two_adapters_that_clash_are_fixed_by_switching_one_off_and_it_can_be_undone() {
+        let radio = |id: &str, problem| Device {
+            instance_id: id.into(),
+            name: "Adapter".into(),
+            class: "Bluetooth".into(),
+            problem,
+            ..Default::default()
+        };
+        let devices = [radio("USB\\NEW", Some(31)), radio("USB\\BOARD", None)];
+        let on = SettingValue::Text(bluetooth::ON.into());
+        let (mut f, state) = fixer(Some(on.clone()));
+        let offered = f.proposals(None, &devices).unwrap();
+        assert_eq!(offered.len(), 2);
+        assert!(offered[0].needs_admin);
+        let id = offered[0].id.clone();
+        let done = f.apply(&id, None, &devices, true, false).unwrap();
+        assert_eq!(done.after, SettingValue::Text(bluetooth::OFF.into()));
+        f.undo(done.seq.unwrap(), true).unwrap();
+        assert_eq!(state.borrow().value, Some(on));
+    }
+
     use std::cell::RefCell;
     use std::rc::Rc;
 
@@ -270,7 +326,7 @@ mod tests {
     #[test]
     fn it_proposes_only_what_the_measurement_justifies_and_is_not_already_done() {
         let (f, _) = fixer(off());
-        let proposals = f.proposals(Some(&game(16.0))).unwrap();
+        let proposals = f.proposals(Some(&game(16.0)), &[]).unwrap();
         assert_eq!(proposals.len(), 1);
         assert_eq!(
             (proposals[0].current.clone(), proposals[0].target.clone()),
@@ -278,18 +334,21 @@ mod tests {
         );
         assert!(proposals[0].evidence.contains("16.0 %"));
         assert!(
-            f.proposals(Some(&game(1.0))).unwrap().is_empty(),
+            f.proposals(Some(&game(1.0)), &[]).unwrap().is_empty(),
             "no evidence"
         );
-        assert!(f.proposals(None).unwrap().is_empty(), "no recording");
+        assert!(f.proposals(None, &[]).unwrap().is_empty(), "no recording");
         let (done, _) = fixer(Some(SettingValue::Bool(true)));
         assert!(
-            done.proposals(Some(&game(16.0))).unwrap().is_empty(),
+            done.proposals(Some(&game(16.0)), &[]).unwrap().is_empty(),
             "already as the fix leaves it"
         );
         let (missing, _) = fixer(None);
         assert!(
-            missing.proposals(Some(&game(16.0))).unwrap().is_empty(),
+            missing
+                .proposals(Some(&game(16.0)), &[])
+                .unwrap()
+                .is_empty(),
             "the game is not installed"
         );
     }
@@ -299,7 +358,9 @@ mod tests {
         let (mut f, state) = fixer(off());
         for id in ["unknown.fix", LOL_CLOSE_CLIENT] {
             let analysis = (id == LOL_CLOSE_CLIENT).then(|| game(1.0));
-            let error = f.apply(id, analysis.as_ref(), true, false).unwrap_err();
+            let error = f
+                .apply(id, analysis.as_ref(), &[], true, false)
+                .unwrap_err();
             assert!(error.contains("no está propuesto"), "{error}");
         }
         assert!(state.borrow().writes.is_empty() && state.borrow().history.is_empty());
@@ -310,12 +371,15 @@ mod tests {
         let (mut f, state) = fixer(off());
         state.borrow_mut().blockers = vec!["Cierra el cliente de League".into()];
         let error = f
-            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), true, false)
+            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), &[], true, false)
             .unwrap_err();
         assert!(error.contains("Cierra el cliente de League"), "{error}");
         assert!(state.borrow().writes.is_empty());
         assert!(
-            f.proposals(Some(&game(16.0))).unwrap()[0].blockers.len() == 1,
+            f.proposals(Some(&game(16.0)), &[]).unwrap()[0]
+                .blockers
+                .len()
+                == 1,
             "the proposal shows what blocks it"
         );
     }
@@ -324,11 +388,11 @@ mod tests {
     fn dry_run_and_a_missing_confirmation_change_nothing() {
         let (mut f, state) = fixer(off());
         let dry = f
-            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), true, true)
+            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), &[], true, true)
             .unwrap();
         assert!(dry.preview && !dry.needs_confirmation);
         let asked = f
-            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), false, false)
+            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), &[], false, false)
             .unwrap();
         assert!(asked.preview && asked.needs_confirmation);
         assert!(state.borrow().writes.is_empty() && state.borrow().history.is_empty());
@@ -339,7 +403,7 @@ mod tests {
     fn an_applied_fix_changes_the_setting_and_is_in_the_history_with_its_before_and_its_evidence() {
         let (mut f, state) = fixer(off());
         let report = f
-            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), true, false)
+            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), &[], true, false)
             .unwrap();
         assert_eq!((report.preview, report.seq), (false, Some(1)));
         assert_eq!(state.borrow().value, Some(SettingValue::Bool(true)));
@@ -365,7 +429,7 @@ mod tests {
         let (mut f, state) = fixer(off());
         state.borrow_mut().does_not_stick = true;
         let error = f
-            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), true, false)
+            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), &[], true, false)
             .unwrap_err();
         assert!(
             error.contains("no se quedó") && error.contains("como estaba"),
@@ -384,7 +448,7 @@ mod tests {
         let (mut f, state) = fixer(off());
         state.borrow_mut().history_full = true;
         let error = f
-            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), true, false)
+            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), &[], true, false)
             .unwrap_err();
         assert!(
             error.contains("historial") && error.contains("como estaba"),
@@ -400,7 +464,7 @@ mod tests {
     #[test]
     fn undo_puts_the_value_back_and_says_so_in_the_history() {
         let (mut f, state) = fixer(off());
-        f.apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), true, false)
+        f.apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), &[], true, false)
             .unwrap();
         let preview = f.undo(1, false).unwrap();
         assert!(preview.preview && preview.was_undo);
@@ -423,7 +487,7 @@ mod tests {
     #[test]
     fn undo_refuses_when_the_setting_was_changed_from_outside() {
         let (mut f, state) = fixer(off());
-        f.apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), true, false)
+        f.apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), &[], true, false)
             .unwrap();
         state.borrow_mut().value = Some(SettingValue::Text("otra cosa".into()));
         let error = f.undo(1, true).unwrap_err();
@@ -444,7 +508,7 @@ mod tests {
     #[test]
     fn a_setting_that_was_not_written_goes_back_to_its_default_when_undone() {
         let (mut f, state) = fixer(Some(SettingValue::Unset));
-        f.apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), true, false)
+        f.apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), &[], true, false)
             .unwrap();
         f.undo(1, true).unwrap();
         assert_eq!(state.borrow().writes.last(), Some(&SettingValue::Unset));
@@ -453,9 +517,9 @@ mod tests {
     #[test]
     fn a_fixer_without_backends_proposes_nothing_and_changes_nothing() {
         let mut f = Fixer::disabled();
-        assert!(f.proposals(Some(&game(16.0))).unwrap().is_empty());
+        assert!(f.proposals(Some(&game(16.0)), &[]).unwrap().is_empty());
         assert!(f
-            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), true, false)
+            .apply(LOL_CLOSE_CLIENT, Some(&game(16.0)), &[], true, false)
             .is_err());
         assert!(f.history().unwrap().is_empty());
     }

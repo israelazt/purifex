@@ -2,6 +2,16 @@
 
 use super::*;
 
+impl<I: SystemInventory, C: Clock, S, C2, F, A> App<I, C, S, C2, F, A> {
+    /// The devices some fixes are justified by. Without them those are not offered.
+    pub(super) fn devices_for_fixes(&self) -> Vec<purifex_domain::device::Device> {
+        self.scanner.devices().unwrap_or_else(|error| {
+            purifex_domain::log_warn!("the devices could not be read: {error}");
+            Vec::new()
+        })
+    }
+}
+
 impl<I, C, S, C2, F, A> App<I, C, S, C2, F, A> {
     pub(super) fn read_startup(&mut self) -> Result<Vec<StartupItem>, String> {
         let source = self

@@ -83,14 +83,17 @@ impl Elevation for WindowsElevation {
 /// The name or id is quoted, and the ones that could break out of the quotes (a `"`, a
 /// backslash, a control character) are refused instead of escaped.
 fn resume_arguments(resume: &Resume) -> Result<String, String> {
-    let (option, value) = match resume {
+    let (option, value, longest) = match resume {
         Resume::Nothing => return Ok("ui".to_string()),
-        Resume::FindTraces(name) => ("--find-traces", name),
-        Resume::Uninstall(id) => ("--uninstall", id),
-        Resume::ForceUninstall(id) => ("--force-uninstall", id),
+        Resume::FindTraces(name) => ("--find-traces", name.clone(), 120),
+        Resume::Uninstall(id) => ("--uninstall", id.clone(), 120),
+        Resume::ForceUninstall(id) => ("--force-uninstall", id.clone(), 120),
+        // A fix may name two devices.
+        Resume::ApplyFix(id) => ("--apply-fix", id.clone(), 400),
+        Resume::UndoFix(seq) => ("--undo-fix", seq.to_string(), 20),
     };
     let unsafe_value = value.is_empty()
-        || value.chars().count() > 120
+        || value.chars().count() > longest
         || value
             .chars()
             .any(|c| c == '"' || c == '\\' || c.is_control());

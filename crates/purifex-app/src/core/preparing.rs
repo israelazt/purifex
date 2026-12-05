@@ -82,19 +82,19 @@ impl Core {
     /// How the program, started again as an administrator, goes on uninstalling the app the
     /// person already confirmed.
     pub fn resume_uninstall(&mut self, id: String) {
-        self.resume(Action::AskUninstall(id));
+        self.resume_on(Page::Apps, Action::AskUninstall(id));
     }
 
     /// The same for a forced uninstall.
     pub fn resume_force_uninstall(&mut self, id: String) {
-        self.resume(Action::AskForceUninstall(id));
+        self.resume_on(Page::Apps, Action::AskForceUninstall(id));
     }
 
-    /// Asks again what was asked, on the apps page once its list is read, and confirms it.
-    /// Started without the permission it only asks: nothing is uninstalled just because of
-    /// how the program was started.
-    fn resume(&mut self, question: Action) {
-        self.apply(Action::Go(Page::Apps));
+    /// Asks again what was asked, on its page once that is read, and confirms it. Started
+    /// without the permission it only asks: nothing is changed just because of how the
+    /// program was started.
+    pub(super) fn resume_on(&mut self, page: Page, question: Action) {
+        self.apply(Action::Go(page));
         while self.needs_tick() {
             self.tick();
         }

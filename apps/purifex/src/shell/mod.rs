@@ -81,6 +81,12 @@ pub fn run(services: Box<dyn Services>, options: UiOptions) -> Result<(), String
     if let Some(id) = options.uninstall {
         handler.core.resume_uninstall(id);
     }
+    if let Some(id) = options.apply_fix {
+        handler.core.resume_apply_fix(id);
+    }
+    if let Some(seq) = options.undo_fix {
+        handler.core.resume_undo_fix(seq);
+    }
     if let Some(id) = options.force_uninstall {
         handler.core.resume_force_uninstall(id);
     }

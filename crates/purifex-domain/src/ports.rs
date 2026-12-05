@@ -211,6 +211,10 @@ pub enum Resume {
     Uninstall(String),
     /// The forced uninstall of the app of this id, which the person already confirmed.
     ForceUninstall(String),
+    /// Applying the fix of this id, which the person already confirmed.
+    ApplyFix(String),
+    /// Undoing the change of this number, which the person already confirmed.
+    UndoFix(u64),
 }
 
 /// What the program may do about its own permissions. Removing some traces (the registry

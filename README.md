@@ -15,7 +15,7 @@ irm https://raw.githubusercontent.com/israelazt/fexarium/main/install.ps1 | iex
 Después, en una terminal nueva:
 
 ```powershell
-fexarium install israelazt/purifex --yes
+fexarium install purifex
 ```
 
 Queda «Purifex» en el menú Inicio y la orden `purifex` en la terminal. Se actualiza con `fexarium update purifex` y se quita con `fexarium uninstall purifex` (tus datos se quedan; con `--purge`, van a la Papelera). Necesitas Windows 10 versión 2004 o posterior.

@@ -1,7 +1,7 @@
 # Primera versión para compartir (0.1.0)
 
-> Estado: **en marcha**. Hecho el empaquetado (R1); faltan la revisión de lo que borra, las
-> pruebas del autor y publicar.
+> Estado: **0.1.0 publicada** el 2026-12-04, por decisión del autor antes de la revisión de lo que
+> borra (R2) y de sus pruebas (R3), que siguen pendientes y salen en la 0.1.1.
 
 ## Decisiones
 
@@ -37,8 +37,9 @@ el paquete (2,3 MB) pasa `check_install.ps1`.
    del `Temp` real.
 3. `purifexw.exe`: abre sin consola y «reiniciar como administrador» vuelve a la misma página.
 
-## R4 · Publicar (cada paso, con permiso del autor)
+## R4 · Publicar — hecho
 
-1. Etiqueta `v0.1.0`; el flujo publica el paquete.
-2. `fexarium install israelazt/purifex --yes`, mejor en un Windows limpio.
+1. Etiqueta `v0.1.0`; el flujo publicó el paquete.
+2. Instalado con Fexarium en su entorno aislado (`FEXARIUM_SANDBOX`): `--version` responde y
+   `doctor` no encuentra nada. Falta en un Windows limpio.
 3. Entrada en `catalog.json` de Fexarium.

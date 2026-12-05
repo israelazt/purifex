@@ -24,7 +24,7 @@ use super::find_services::find_services;
 use super::find_shell::find_shell;
 use super::find_typelib::find_typelibs;
 use super::path_entries::find_path_entries;
-use super::profiles::{other_users, OtherUsers};
+use super::profiles::{other_users, profile_folders, OtherUsers};
 use super::tasks::find_tasks;
 use crate::registry::{Key, View};
 
@@ -302,6 +302,7 @@ impl TraceFinder for WindowsTraceFinder {
             candidates,
             incomplete: !complete,
             not_read,
+            profiles: profile_folders(),
             other_users_unread: others.unread,
         })
     }

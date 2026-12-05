@@ -120,6 +120,8 @@ pub struct Found {
     pub incomplete: bool,
     /// The places that could not be read, each with why, in words for the person.
     pub not_read: Vec<String>,
+    /// Where this computer keeps the profiles of its people.
+    pub profiles: crate::worth_a_look::ProfileFolders,
     /// Profiles of other people of this computer that could not be read (only an
     /// administrator can): the search did not look in them.
     pub other_users_unread: usize,

@@ -6,7 +6,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use purifex_domain::worth_a_look::ProfileFolders;
+use windows::Win32::System::Registry::HKEY_LOCAL_MACHINE;
+
+use super::expand;
 use super::find_files::UserPlaces;
+use crate::registry::{Key, View};
 
 /// Folders of `Users` that are not a person's profile.
 const NOT_PROFILES: [&str; 5] = [
@@ -58,6 +63,23 @@ fn places_of(profile: &Path) -> UserPlaces {
     }
 }
 
+const PROFILE_LIST: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
+
+/// Where this computer keeps the profiles, as Windows says it; where it usually does for
+/// what it does not say.
+pub fn profile_folders() -> ProfileFolders {
+    let key = Key::open(HKEY_LOCAL_MACHINE, PROFILE_LIST, View::Bits64);
+    let said = |name: &str| {
+        let text = expand(&key.as_ref()?.text(name)?);
+        (!text.is_empty() && !text.contains('%')).then_some(text)
+    };
+    let usual = ProfileFolders::default();
+    ProfileFolders {
+        root: said("ProfilesDirectory").unwrap_or(usual.root),
+        public: said("Public").unwrap_or(usual.public),
+    }
+}
+
 /// The profiles under `users` other than `mine`.
 pub fn other_users_in(users: &Path, mine: Option<&Path>) -> OtherUsers {
     let mine = mine.map(|p| p.to_string_lossy().to_lowercase());
@@ -97,6 +119,14 @@ pub fn other_users() -> OtherUsers {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn windows_says_where_the_profiles_are_with_the_variables_written_out() {
+        let folders = super::profile_folders();
+        for folder in [&folders.root, &folders.public] {
+            assert!(std::path::Path::new(folder).is_dir(), "{folder}");
+        }
+    }
+
     use super::*;
 
     #[test]

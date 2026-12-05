@@ -10,7 +10,7 @@ use purifex_domain::ports::{Found, TraceFinder};
 use purifex_domain::scan_mode::ScanMode;
 use purifex_domain::search_step::SearchStep;
 
-use purifex_domain::worth_a_look::worth_a_look;
+use purifex_domain::worth_a_look::{worth_a_look, ProfileFolders};
 
 use super::logging::merge_logged;
 use super::Cleaning;
@@ -36,10 +36,10 @@ pub(super) fn judge(
 }
 
 /// Marks what only goes if the person says so, and returns its keys.
-fn set_apart(proposed: &mut [Trace]) -> Vec<String> {
+fn set_apart(proposed: &mut [Trace], profiles: &ProfileFolders) -> Vec<String> {
     let mut apart = Vec::new();
     for trace in proposed.iter_mut() {
-        if let Some(why) = worth_a_look(trace) {
+        if let Some(why) = worth_a_look(trace, profiles) {
             trace.why = format!("{}. Revísala antes: {why}", trace.why);
             apart.push(trace.key());
         }
@@ -75,7 +75,7 @@ impl SearchJob {
             self.logged.clone(),
             self.mode,
         );
-        let to_review = set_apart(&mut proposed);
+        let to_review = set_apart(&mut proposed, &found.profiles);
         Ok(CleanReport {
             app: self.app.name.clone(),
             preview: true,

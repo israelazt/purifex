@@ -164,8 +164,19 @@ impl Cleaning {
         if job.installed {
             return Err(format!("{} sigue instalada: termina su desinstalador primero (los restos de una app en uso no se tocan)", job.app.name));
         }
-        let chosen = select(preview.proposed, only);
-        let done = self.remove_all(&job.app.name, &chosen)?;
+        let mut chosen = select(preview.proposed, only);
+        let mut left = Vec::new();
+        if only.is_none() {
+            chosen.retain(|t| {
+                let apart = preview.to_review.contains(&t.key());
+                if apart {
+                    left.push((t.clone(), "se deja para que la revises".to_string()));
+                }
+                !apart
+            });
+        }
+        let mut done = self.remove_all(&job.app.name, &chosen)?;
+        done.failed.append(&mut left);
         Ok(CleanReport {
             app: job.app.name,
             removed: done.removed,
@@ -402,6 +413,33 @@ mod tests {
             *points.asked.lock().unwrap(),
             ["Purifex: antes de desinstalar Discord"]
         );
+    }
+
+    #[test]
+    fn after_forcing_the_folder_of_a_tool_in_the_profile_only_goes_if_it_is_asked_for() {
+        let place = r"C:\Users\ana\.bun";
+        let (mut c, log) = cleaning(vec![Candidate {
+            registered_install: true,
+            bytes: 3_600_000_000,
+            ..folder(place)
+        }]);
+        let mut bun = app("Bun", "Oven");
+        bun.id = r"HKCU:Bun".into();
+        bun.install_location = Some(place.into());
+        c.force_uninstall(std::slice::from_ref(&bun), "Bun")
+            .unwrap();
+        let seen = c.clean(&[], &[], "Bun", false, None);
+        // The system no longer lists it: it is found by what was remembered.
+        let seen = seen.unwrap();
+        assert_eq!(seen.to_review, [place], "{:?}", seen.proposed);
+        assert!(seen.proposed[0].why.contains("carpeta personal"));
+        let done = c.clean(&[], &[], "Bun", true, None).unwrap();
+        assert!(done.removed.is_empty(), "everything does not include it");
+        assert_eq!(done.failed.len(), 1);
+        let asked = [place.to_string()];
+        let done = c.clean(&[], &[], "Bun", true, Some(&asked)).unwrap();
+        assert_eq!(done.removed.len(), 1);
+        assert!(log.borrow().removed.iter().any(|r| r == place));
     }
 
     #[test]

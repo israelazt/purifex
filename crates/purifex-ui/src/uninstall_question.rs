@@ -71,7 +71,7 @@ pub(crate) fn forced(m: &Model, id: &str) -> DialogView {
     let needs = m.elevated == Some(false) && app.is_some_and(InstalledApp::entry_needs_admin);
     let mut view = confirm_view(
         format!("¿Desinstalación forzada de {name}?"),
-        "No se usa su desinstalador: se quita su entrada del registro (con copia, se puede devolver) y Purifex busca lo que dejó para que lo quites. Sus archivos siguen donde están hasta que los quites tú. Úsala solo si el desinstalador de la app falla o ya no existe.",
+        "No se usa su desinstalador: se quita su entrada del registro (con copia, se puede devolver) y Purifex busca lo que dejó para que lo quites. Sus archivos siguen donde están hasta que los quites tú; una carpeta suya en tu carpeta personal o de más de 500 MB saldrá desmarcada. Úsala solo si el desinstalador de la app falla o ya no existe.",
         "Forzar",
         if needs { "shield-check" } else { "zap" },
     );

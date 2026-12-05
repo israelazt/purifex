@@ -77,6 +77,9 @@ pub struct CleanReport {
     pub removed: Vec<CleanupEntry>,
     /// What was proposed (for a preview) and what could not be removed, with why.
     pub proposed: Vec<Trace>,
+    /// Of the proposed: the ones that only go if the person marks them, by `Trace::key`.
+    #[serde(default)]
+    pub to_review: Vec<String>,
     pub failed: Vec<(Trace, String)>,
     /// Of the ones that failed: the files and folders that a program has open. They can be
     /// deleted at the next restart, but not put back (they cannot be moved to the quarantine).

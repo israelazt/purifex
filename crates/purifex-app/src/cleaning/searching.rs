@@ -10,6 +10,8 @@ use purifex_domain::ports::{Found, TraceFinder};
 use purifex_domain::scan_mode::ScanMode;
 use purifex_domain::search_step::SearchStep;
 
+use purifex_domain::worth_a_look::worth_a_look;
+
 use super::logging::merge_logged;
 use super::Cleaning;
 
@@ -33,6 +35,18 @@ pub(super) fn judge(
     traces
 }
 
+/// After a forced removal: marks what only goes if the person says so, and returns its keys.
+fn set_apart(proposed: &mut [Trace]) -> Vec<String> {
+    let mut apart = Vec::new();
+    for trace in proposed {
+        if let Some(why) = worth_a_look(trace) {
+            trace.why = format!("{}. Revísala antes: {why}", trace.why);
+            apart.push(trace.key());
+        }
+    }
+    apart
+}
+
 /// What a search needs to run on another thread.
 pub struct SearchJob {
     pub(super) app: InstalledApp,
@@ -42,6 +56,8 @@ pub struct SearchJob {
     /// What the logs of installations name for the app (read before: they are not for threads).
     logged: Vec<Candidate>,
     mode: ScanMode,
+    /// The app was removed by force: no uninstaller took anything.
+    forced: bool,
 }
 
 impl SearchJob {
@@ -49,16 +65,22 @@ impl SearchJob {
     /// that touches nothing.
     pub fn run(&self, step: &dyn Fn(SearchStep)) -> Result<CleanReport, String> {
         let found = self.finder.search_reporting(&self.app, step)?;
+        let mut proposed = judge(
+            &self.app,
+            &self.others,
+            &found,
+            self.logged.clone(),
+            self.mode,
+        );
+        let to_review = match self.forced {
+            true => set_apart(&mut proposed),
+            false => Vec::new(),
+        };
         Ok(CleanReport {
             app: self.app.name.clone(),
             preview: true,
-            proposed: judge(
-                &self.app,
-                &self.others,
-                &found,
-                self.logged.clone(),
-                self.mode,
-            ),
+            proposed,
+            to_review,
             incomplete: found.incomplete,
             other_users_unread: found.other_users_unread,
             still_installed: self.installed,
@@ -82,6 +104,7 @@ impl Cleaning {
             .ok_or("esta versión no sabe buscar restos")?;
         let others = all.iter().filter(|a| a.id != app.id).cloned().collect();
         let logged = self.logged(&app);
+        let forced = self.was_forced(&app);
         Ok(SearchJob {
             app,
             others,
@@ -89,6 +112,7 @@ impl Cleaning {
             finder,
             logged,
             mode: self.mode,
+            forced,
         })
     }
 }

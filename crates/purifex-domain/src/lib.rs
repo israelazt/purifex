@@ -54,4 +54,5 @@ pub mod uninstall_command;
 pub mod version;
 pub mod view;
 pub mod wizard;
+pub mod worth_a_look;
 pub mod yaml_key;

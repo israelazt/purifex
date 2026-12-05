@@ -165,12 +165,14 @@ impl Core {
         }
         self.model.running = self.running_programs_of(name, report.still_installed);
         self.model.traces_open = !report.proposed.is_empty();
-        // What only resembles the app is a guess: it starts unchecked, for the person to look at.
+        // A guess, and what a forced removal sets apart, start unchecked for the person to look at.
         self.model.unchecked = report
             .listed()
             .into_iter()
             .filter(|t| {
-                t.evidence.is_guess() || self.model.stuck.iter().any(|(k, _)| *k == t.key())
+                t.evidence.is_guess()
+                    || report.to_review.contains(&t.key())
+                    || self.model.stuck.iter().any(|(k, _)| *k == t.key())
             })
             .map(|t| t.key())
             .collect();

@@ -11,6 +11,7 @@ use std::sync::Arc;
 use purifex_domain::apps::InstalledApp;
 use purifex_domain::ports::{Running, Uninstaller};
 use purifex_domain::seeds::command_path;
+use purifex_domain::uninstall_command::that_removes;
 
 use super::process_tree::ProcessTree;
 
@@ -74,7 +75,7 @@ impl Uninstaller for RegisteredUninstaller {
     }
 
     fn launch(&self, app: &InstalledApp) -> Result<Arc<dyn Running>, String> {
-        let command = safe_command(app)?;
+        let command = that_removes(safe_command(app)?);
         Command::new("cmd")
             .raw_arg(format!("/C \"{command}\""))
             .creation_flags(CREATE_NO_WINDOW)

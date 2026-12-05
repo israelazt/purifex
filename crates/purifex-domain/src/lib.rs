@@ -50,6 +50,7 @@ pub mod text;
 pub mod trace_rules;
 pub mod trace_text;
 pub mod ui_event;
+pub mod uninstall_command;
 pub mod version;
 pub mod view;
 pub mod wizard;

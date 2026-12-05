@@ -5,29 +5,11 @@
 
 use purifex_domain::app_traces::{Evidence, Trace, TraceKind};
 use purifex_domain::apps::InstalledApp;
-use purifex_domain::cleanup_log::CleanupState;
 use purifex_domain::safeguard::Started;
 
 use super::{find, Cleaning, UninstallJob};
 
-/// Why the entry of a forced app is taken out; it also tells afterwards that it was forced.
-const FORCED_ENTRY: &str = "la entrada con la que la app se registró en Windows";
-
 impl Cleaning {
-    /// Whether the app was removed by force: its entry is in the quarantine for that.
-    pub(super) fn was_forced(&self, app: &InstalledApp) -> bool {
-        let (Some(store), Some(key)) = (&self.store, app.registry_key()) else {
-            return false;
-        };
-        store.entries().is_ok_and(|entries| {
-            entries.iter().any(|e| {
-                e.state == CleanupState::Removed
-                    && e.trace.location == key
-                    && e.trace.why == FORCED_ENTRY
-            })
-        })
-    }
-
     /// The quick part of a forced removal: which app and whether it can be forced. Protected
     /// apps are refused, and so is one that has no entry of its own to take out (an app of the
     /// Store). The slow part and the removal are those of `UninstallJob` and `finish_uninstall`.
@@ -68,7 +50,7 @@ impl Cleaning {
         let entry = Trace {
             kind: TraceKind::RegistryKey,
             location,
-            why: FORCED_ENTRY.into(),
+            why: "la entrada con la que la app se registró en Windows".into(),
             evidence: Evidence::RegisteredInstall,
             ..Default::default()
         };

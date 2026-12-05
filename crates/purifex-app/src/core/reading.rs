@@ -165,7 +165,7 @@ impl Core {
         }
         self.model.running = self.running_programs_of(name, report.still_installed);
         self.model.traces_open = !report.proposed.is_empty();
-        // A guess, and what a forced removal sets apart, start unchecked for the person to look at.
+        // A guess, and what is set apart to be reviewed, start unchecked for the person to look at.
         self.model.unchecked = report
             .listed()
             .into_iter()

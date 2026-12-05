@@ -417,6 +417,15 @@ mod tests {
 
     #[test]
     fn after_forcing_the_folder_of_a_tool_in_the_profile_only_goes_if_it_is_asked_for() {
+        the_folder_in_the_profile_only_goes_if_it_is_asked_for(true);
+    }
+
+    #[test]
+    fn after_a_normal_uninstall_the_folder_of_a_tool_in_the_profile_only_goes_if_it_is_asked_for() {
+        the_folder_in_the_profile_only_goes_if_it_is_asked_for(false);
+    }
+
+    fn the_folder_in_the_profile_only_goes_if_it_is_asked_for(by_force: bool) {
         let place = r"C:\Users\ana\.bun";
         let (mut c, log) = cleaning(vec![Candidate {
             registered_install: true,
@@ -426,8 +435,12 @@ mod tests {
         let mut bun = app("Bun", "Oven");
         bun.id = r"HKCU:Bun".into();
         bun.install_location = Some(place.into());
-        c.force_uninstall(std::slice::from_ref(&bun), "Bun")
-            .unwrap();
+        let apps = std::slice::from_ref(&bun);
+        if by_force {
+            c.force_uninstall(apps, "Bun").unwrap();
+        } else {
+            c.uninstall(apps, "Bun").unwrap();
+        }
         let seen = c.clean(&[], &[], "Bun", false, None);
         // The system no longer lists it: it is found by what was remembered.
         let seen = seen.unwrap();

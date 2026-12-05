@@ -35,7 +35,7 @@ pub(super) fn judge(
     traces
 }
 
-/// After a forced removal: marks what only goes if the person says so, and returns its keys.
+/// Marks what only goes if the person says so, and returns its keys.
 fn set_apart(proposed: &mut [Trace]) -> Vec<String> {
     let mut apart = Vec::new();
     for trace in proposed.iter_mut() {
@@ -61,8 +61,6 @@ pub struct SearchJob {
     /// What the logs of installations name for the app (read before: they are not for threads).
     logged: Vec<Candidate>,
     mode: ScanMode,
-    /// The app was removed by force: no uninstaller took anything.
-    forced: bool,
 }
 
 impl SearchJob {
@@ -77,10 +75,7 @@ impl SearchJob {
             self.logged.clone(),
             self.mode,
         );
-        let to_review = match self.forced {
-            true => set_apart(&mut proposed),
-            false => Vec::new(),
-        };
+        let to_review = set_apart(&mut proposed);
         Ok(CleanReport {
             app: self.app.name.clone(),
             preview: true,
@@ -109,7 +104,6 @@ impl Cleaning {
             .ok_or("esta versión no sabe buscar restos")?;
         let others = all.iter().filter(|a| a.id != app.id).cloned().collect();
         let logged = self.logged(&app);
-        let forced = self.was_forced(&app);
         Ok(SearchJob {
             app,
             others,
@@ -117,7 +111,6 @@ impl Cleaning {
             finder,
             logged,
             mode: self.mode,
-            forced,
         })
     }
 }

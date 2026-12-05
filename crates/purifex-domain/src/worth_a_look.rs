@@ -1,5 +1,5 @@
-//! What a forced removal must not take without the person looking. No uninstaller ran, so
-//! the whole folder the app registered is still there, and for some tools that folder is a
+//! What must not be taken without the person looking. When the folder an app registered is
+//! still there (no uninstaller ran, or it failed or left the data), for some tools it is a
 //! place of the person with much more than the program (its packages, its caches).
 
 use crate::app_traces::{Evidence, Trace, TraceKind};
@@ -7,7 +7,7 @@ use crate::app_traces::{Evidence, Trace, TraceKind};
 /// A folder this big is looked at before it goes.
 pub const BIG_FOLDER: u64 = 500 * 1024 * 1024;
 
-/// Why this trace of a forced removal starts unchecked, if it does.
+/// Why this trace starts unchecked, if it does.
 pub fn worth_a_look(trace: &Trace) -> Option<&'static str> {
     if trace.kind != TraceKind::Folder || trace.evidence != Evidence::RegisteredInstall {
         return None;

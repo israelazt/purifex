@@ -149,3 +149,4 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 - 2026-12-04 · Plan escrito (Opus).
 - 2026-12-04 · F4.1 hecho: los documentos usan alias (App A–E) en vez de las apps del autor, también en el historial subido.
 - 2026-12-05 · F1.1 hecho: las herramientas de Windows se lanzan por su ruta completa, y con permisos no se busca un desinstalador sin ruta.
+- 2026-12-05 · F1.2 hecho: la regla se aplica en toda desinstalación. Como ya no depende de si se forzó, `was_forced` se quitó (en vez de guardar un dato propio): nadie más lo usaba.

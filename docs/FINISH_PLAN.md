@@ -67,7 +67,7 @@ F5 puede empezar en cuanto F4 esté subido; no espera a nada más.
 
 **Pausa de revisión (Opus):** el diff de F1 entero, con lupa en F1.1 y F1.2.
 
-**De la revisión de F1 (2026-12-05, Opus), de más a menos grave.** Van antes de F3.1.
+**De la revisión de F1 (2026-12-05, Opus), de más a menos grave.** Van antes de F3.1. Cómo hacer cada una, paso a paso: `F1_FIXES_PLAN.md`.
 
 - **F1.9** Cerrar con una devolución a medias deja el historial mal. Lo que el hilo devuelve
   después del límite de 5 s no se anota: el historial lo sigue dando por guardado, aunque ya está
@@ -234,3 +234,4 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 - 2026-12-05 · F1.7: diez comprobaciones seguidas pasaron con F1.1–F1.6. La causa de aquel fallo **no** está comprobada (sospecha sin verificar: `find_tasks` calla un fallo de `schtasks /query`), así que sigue abierta.
 - 2026-12-05 · F1.1–F1.6 listas para la revisión de Opus. De F1.5 falta medir con `respond.ps1` en la ventana real (devolver cambia el equipo: va con F3.1).
 - 2026-12-05 · Revisión de F1 (Opus), diff `40d741d..d69670a`: comprobación en verde (sin la prueba de punta a punta, que crea una tarea real). Ocho tareas nuevas, de F1.9 a F1.16; F1.9 y F1.13a están probadas con pruebas de usar y tirar, ya quitadas. F2 puede empezar; F1.9–F1.12 se cierran antes de F3.1.
+- 2026-12-05 · Plan de F1.9–F1.16 para Sonnet en `F1_FIXES_PLAN.md` (Opus). Camino corto antes de F3.1: F1.9 → F1.10 → F1.11 → F1.12.

@@ -26,11 +26,11 @@ impl LocalSessionFile {
     }
 }
 
-/// Where the recordings are kept: `%LOCALAPPDATA%\\Purifex\\sessions`.
+/// Where the recordings are kept: `sessions` in the data folder.
 pub(crate) fn sessions_folder() -> Result<PathBuf, String> {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .ok_or("no se encuentra la carpeta de datos del usuario")?;
-    Ok(PathBuf::from(base).join("Purifex").join("sessions"))
+    let base =
+        crate::data_dir::data_dir().ok_or("no se encuentra la carpeta de datos del usuario")?;
+    Ok(base.join("sessions"))
 }
 
 impl SessionFile for LocalSessionFile {

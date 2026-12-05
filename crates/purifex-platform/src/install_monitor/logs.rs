@@ -20,8 +20,7 @@ impl LocalInstallLogs {
     pub fn new() -> Self {
         Self {
             documents: None,
-            base: std::env::var_os("LOCALAPPDATA")
-                .map(|b| PathBuf::from(b).join("Purifex").join("logs")),
+            base: crate::data_dir::data_dir().map(|b| b.join("logs")),
         }
     }
 

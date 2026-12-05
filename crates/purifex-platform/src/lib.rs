@@ -19,6 +19,8 @@ mod candidates_file;
 #[cfg(windows)]
 mod clock;
 #[cfg(windows)]
+mod data_dir;
+#[cfg(windows)]
 mod disk;
 #[cfg(windows)]
 mod elevation;

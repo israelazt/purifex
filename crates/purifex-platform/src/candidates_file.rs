@@ -15,8 +15,7 @@ pub struct JsonlCandidates {
 
 impl JsonlCandidates {
     pub fn new() -> Self {
-        let path = std::env::var_os("LOCALAPPDATA")
-            .map(|base| PathBuf::from(base).join("Purifex").join("candidates.jsonl"));
+        let path = crate::data_dir::data_dir().map(|base| base.join("candidates.jsonl"));
         Self { path }
     }
 

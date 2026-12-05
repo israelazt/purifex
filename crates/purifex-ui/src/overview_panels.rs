@@ -165,10 +165,7 @@ pub(crate) fn console_height(c: &Canvas, width: f32, lines: &[ConsoleLine]) -> f
 const PRINCIPLES: [(&str, &str); 3] = [
     ("Solo lectura", "Esta versión no cambia nada de tu sistema."),
     ("Sin telemetría", "Nada sale de tu PC."),
-    (
-        "Datos locales",
-        r"Las grabaciones están en %LOCALAPPDATA%\Purifex.",
-    ),
+    ("Datos locales", "Las grabaciones se guardan solo en tu PC."),
 ];
 
 /// How tall the principles panel must be to hold its items at this width.

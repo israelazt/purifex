@@ -102,7 +102,7 @@ enum Base {
     SystemRoot,
 }
 
-const PLACES: [(Base, &str, CategoryKind); 14] = [
+const PLACES: [(Base, &str, CategoryKind); 15] = [
     (Base::Local, "npm-cache", CategoryKind::NpmCache),
     // Not the whole of `pnpm`: global programs live next to its store.
     (Base::Local, r"pnpm\store", CategoryKind::PnpmStore),
@@ -139,6 +139,7 @@ const PLACES: [(Base, &str, CategoryKind); 14] = [
     (Base::Profile, "Downloads", CategoryKind::Downloads),
     (Base::Windows, "WinSxS", CategoryKind::WindowsComponents),
     (Base::Local, "Purifex", CategoryKind::PurifexData),
+    (Base::Local, r"Fexarium\Purifex", CategoryKind::PurifexData),
 ];
 
 /// What a name proves, given the files inside the folder and the ones next to it.

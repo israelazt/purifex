@@ -13,8 +13,7 @@ pub struct LocalAppList {
 
 impl LocalAppList {
     pub fn new() -> Self {
-        let path = std::env::var_os("LOCALAPPDATA")
-            .map(|base| PathBuf::from(base).join("Purifex").join("apps-view.json"));
+        let path = crate::data_dir::data_dir().map(|base| base.join("apps-view.json"));
         Self { path }
     }
 

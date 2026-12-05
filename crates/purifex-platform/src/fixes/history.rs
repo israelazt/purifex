@@ -16,8 +16,7 @@ pub struct JsonlHistory {
 
 impl JsonlHistory {
     pub fn new() -> Self {
-        let path = std::env::var_os("LOCALAPPDATA")
-            .map(|base| PathBuf::from(base).join("Purifex").join("history.jsonl"));
+        let path = crate::data_dir::data_dir().map(|base| base.join("history.jsonl"));
         Self { path }
     }
 

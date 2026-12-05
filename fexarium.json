@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "purifex",
+  "name": "Purifex",
+  "description": "Desinstala apps sin dejar restos y enseña qué ocupa tu disco",
+  "descriptions": { "en": "Uninstalls apps without leftovers and shows what fills your disk" },
+  "version": "0.1.0",
+  "repository": "israelazt/purifex",
+  "license": "MIT",
+  "targets": {
+    "windows-x86_64": {
+      "asset": "purifex-{version}-windows-x86_64.zip",
+      "entry": "purifex.exe",
+      "min_os_build": 19041
+    }
+  },
+  "commands": [ { "name": "purifex", "path": "purifex.exe" } ],
+  "shortcuts": [ { "name": "Purifex", "target": "purifexw.exe" } ],
+  "data_dirs": [ "%LOCALAPPDATA%\\Fexarium\\Purifex" ],
+  "check": { "args": ["--version"], "expect_prefix": "purifex " }
+}

@@ -30,6 +30,7 @@ Uso:
   purifex ui [--screenshot ARCHIVO.png [--page NOMBRE] [--size ANCHOxALTO] [--scale N]]
                                   Abre la interfaz (o la guarda como imagen)
   purifex help                    Esta ayuda
+  purifex --version               La versión
 
 Opciones de scan:
   --json   Salida en JSON, para scripts

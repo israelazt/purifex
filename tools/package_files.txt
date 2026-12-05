@@ -1,0 +1,6 @@
+purifex.exe
+purifexw.exe
+fexarium.json
+LICENSE
+THIRD_PARTY.md
+README.md

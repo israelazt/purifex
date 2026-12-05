@@ -27,7 +27,7 @@ pub struct LocalCleanup {
 impl LocalCleanup {
     pub fn new() -> Self {
         Self {
-            base: std::env::var_os("LOCALAPPDATA").map(|b| PathBuf::from(b).join("Purifex")),
+            base: crate::data_dir::data_dir(),
         }
     }
 

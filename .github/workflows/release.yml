@@ -1,0 +1,43 @@
+name: Release
+
+# A tag v<version> publishes that version: the zip of the install contract and its .sha256.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  PURIFEX_NO_HARDWARE: "1"
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: No unwrap in production code
+        run: cargo clippy --workspace --lib --bins -- -D clippy::unwrap_used
+      - name: Tests
+        run: cargo test --workspace
+      # Fails when the tag is not "v" + the version of the project.
+      - name: Package
+        shell: powershell
+        run: powershell -File tools/package.ps1 -Version $env:GITHUB_REF_NAME.Substring(1)
+      - name: Install check
+        run: powershell -File tools/check_install.ps1
+      - name: Publish
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "dist/purifex-$($env:GITHUB_REF_NAME.Substring(1))-windows-x86_64.zip"
+          gh release create $env:GITHUB_REF_NAME $zip "$zip.sha256" --verify-tag --title "Purifex $env:GITHUB_REF_NAME" --generate-notes

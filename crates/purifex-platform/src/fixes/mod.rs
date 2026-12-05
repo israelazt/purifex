@@ -14,9 +14,9 @@ use lol_client::LolClient;
 
 /// Where the copies of the files a fix changes are kept.
 fn backups_folder() -> Result<PathBuf, String> {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .ok_or("no se encuentra la carpeta de datos del usuario")?;
-    Ok(PathBuf::from(base).join("Purifex").join("backups"))
+    let base =
+        crate::data_dir::data_dir().ok_or("no se encuentra la carpeta de datos del usuario")?;
+    Ok(base.join("backups"))
 }
 
 pub struct SystemFixes {

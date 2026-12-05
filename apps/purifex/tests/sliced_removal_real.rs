@@ -58,7 +58,7 @@ fn three_traces_go_one_by_one_to_the_real_quarantine_and_come_back_byte_for_byte
     assert!(done.failed.is_empty(), "{:?}", done.failed);
     assert_eq!(done.removed.len(), 3);
     assert!(
-        fs::read_dir(local.join("Purifex")).is_ok(),
+        fs::read_dir(local.join("Fexarium").join("Purifex")).is_ok(),
         "quarantine in the sandbox"
     );
 

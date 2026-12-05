@@ -94,7 +94,7 @@ pub fn topbar(c: &mut Canvas, m: &Model, width: f32) {
         );
     }
     // Where the data is kept.
-    let folder = r"%LOCALAPPDATA%\Purifex";
+    let folder = "Datos solo en tu PC";
     let style = theme::mono(12.0, theme::TEXT_2);
     let w = 24.0 + 22.0 + c.width(folder, &style);
     let rect = Rect::new(width - 16.0 - w, 12.0, w, 28.0);

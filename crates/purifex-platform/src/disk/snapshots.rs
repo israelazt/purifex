@@ -40,8 +40,7 @@ fn kept(folder: &Path) -> Result<Vec<(u64, PathBuf)>, String> {
 
 impl LocalDiskSnapshots {
     pub fn new() -> Self {
-        let folder = std::env::var_os("LOCALAPPDATA")
-            .map(|base| PathBuf::from(base).join("Purifex").join("disk"));
+        let folder = crate::data_dir::data_dir().map(|base| base.join("disk"));
         Self { folder }
     }
 

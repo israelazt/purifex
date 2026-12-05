@@ -52,7 +52,7 @@ fn old_temp_files_go_to_the_real_quarantine_and_come_back_whole() {
     );
     assert!(temp.join("fresh.tmp").exists(), "a file of today must stay");
     assert!(
-        fs::read_dir(local.join("Purifex")).is_ok(),
+        fs::read_dir(local.join("Fexarium").join("Purifex")).is_ok(),
         "the quarantine must live under the sandbox"
     );
 

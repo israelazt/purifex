@@ -65,7 +65,12 @@ pub enum Command {
     /// only asks for it.
     Ui(UiOptions),
     Help,
+    /// The name and the version, as the installer checks them.
+    Version,
 }
+
+/// What `--version` writes: `fexarium.json` expects this very line.
+const VERSION_LINE: &str = concat!("purifex ", env!("CARGO_PKG_VERSION"));
 
 /// What the program should write, and whether it went well.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,6 +86,7 @@ impl Command {
         match args.next() {
             None | Some("scan") => {}
             Some("help" | "--help" | "-h") => return Ok(Self::Help),
+            Some("--version" | "-V") => return Ok(Self::Version),
             Some("watch") => return Self::parse_watch(args),
             Some("sessions") => return Self::parse_sessions(args),
             Some("analyze") => return Self::parse_analyze(args),
@@ -274,6 +280,7 @@ impl Command {
     ) -> Result<Outcome, String> {
         match self {
             Self::Help => Ok(Outcome::Help),
+            Self::Version => Ok(Outcome::Message(VERSION_LINE.to_string())),
             Self::Scan { scope, .. } => services
                 .scan(scope)
                 .map(Outcome::Report)
@@ -382,6 +389,7 @@ mod tests {
             }
         );
         assert_eq!(Command::parse(&["--help"]).unwrap(), Command::Help);
+        assert_eq!(Command::parse(&["--version"]).unwrap(), Command::Version);
     }
 
     #[test]

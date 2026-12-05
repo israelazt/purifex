@@ -3,7 +3,9 @@
 #   powershell -ExecutionPolicy Bypass -File tools/install.ps1            builds and installs
 #   powershell -ExecutionPolicy Bypass -File tools/install.ps1 -Remove    removes the copy
 # One file and one shortcut in the Start menu: no administrator and no uninstaller. What
-# Purifex keeps in %LOCALAPPDATA%\Purifex (quarantine, scans, history) is never touched.
+# Purifex keeps (quarantine, scans, history) in %LOCALAPPDATA%\Fexarium\Purifex, or in
+# %LOCALAPPDATA%\Purifex if it was there before, is never touched. To share it, Fexarium
+# installs the releases (fexarium.json); this script is for the copy built here.
 param([switch]$Remove)
 
 $ErrorActionPreference = 'Stop'
@@ -34,7 +36,9 @@ if ($Remove) {
     if ((Test-Path $folder) -and -not (Get-ChildItem $folder -Force)) { Remove-Item $folder }
     if (Test-Path $shortcut) { Remove-Item $shortcut }
     Write-Host 'Quitados el programa y el acceso directo de Purifex.'
-    Write-Host "Sus datos siguen en $(Join-Path $env:LOCALAPPDATA 'Purifex')."
+    $data = Join-Path $env:LOCALAPPDATA 'Fexarium\Purifex'
+    if (-not (Test-Path $data)) { $data = Join-Path $env:LOCALAPPDATA 'Purifex' }
+    Write-Host "Sus datos siguen en $data."
     Write-Host 'Si lo añadiste a tu cliente de IA: claude mcp remove --scope user purifex'
     exit 0
 }

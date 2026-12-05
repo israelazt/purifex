@@ -178,7 +178,11 @@ fn before_the_tests_module(text: &str) -> &str {
 /// Where the program may still print straight to the console, and why. Every
 /// other message goes through the log (`log_info!`, `log_warn!`, `log_error!`),
 /// which reaches the file and, when there is one, the console.
-const PRINT_EXCEPTIONS: [(&str, &str); 2] = [
+const PRINT_EXCEPTIONS: [(&str, &str); 3] = [
+    (
+        "apps/purifex/build.rs",
+        "cargo is told how to link through the standard output",
+    ),
     (
         "apps/purifex/src/main.rs",
         "the report is the program's output: it goes to the standard output, for people and scripts",

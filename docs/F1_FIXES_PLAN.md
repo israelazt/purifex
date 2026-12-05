@@ -411,7 +411,7 @@ tanto o justo después, siempre antes de F4.
 | Riesgo | Mitigación |
 |---|---|
 | `SetDefaultDllDirectories` rompe algo que carga DLL de su propia carpeta (GPU, texto) | Punto de decisión en F1.10.4: ejecución real, y si falla se quita y se anota |
-| `settle_put_back` marca como devuelto algo que la persona volvió a poner a mano | Es verdad que está en su sitio: el historial dice «ya estaba en su sitio», que es cierto. Pero si la copia «falta» solo porque la carpeta de datos cambió de sitio, sí se pierde: lo corrige F1.21 |
+| `settle_put_back` marca como devuelto algo que la persona volvió a poner a mano | Es verdad que está en su sitio: el historial dice «ya estaba en su sitio», que es cierto. Una copia anotada fuera de la cuarentena de este almacén (la carpeta de datos cambió de sitio) nunca cuenta como devuelta (F1.21) |
 | `changes_the_computer` bloquea un flujo que hoy funciona (un `Confirm` durante una devolución) | Es lo que se busca. Las pruebas de devolver que ya había deben pasar sin cambios; si una no pasa, se para y se pregunta |
 | La guarda nueva sale en rojo por archivos que hoy son legítimos | El paso F1.11.2 hace primero el inventario con `grep`; cada uno entra con su motivo o se convierte en tarea |
 | F1.13c mide sobre el equipo del autor | Solo con `fex-sonda` (la app de pruebas), nunca con apps reales; lo que se quita es suyo y vuelve con su propio recorrido |

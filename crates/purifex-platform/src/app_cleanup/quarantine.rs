@@ -288,8 +288,14 @@ impl CleanupStore for LocalCleanup {
     }
 
     fn settled_outside(&self, entry: &CleanupEntry) -> bool {
-        // A copy that cannot even be looked at is not taken for gone.
-        matches!(Path::new(&entry.kept).try_exists(), Ok(false))
+        let Ok(base) = self.base() else {
+            return false;
+        };
+        let kept = Path::new(&entry.kept);
+        // A copy noted somewhere else (the data folder moved) is not missing because it
+        // went back. Nor is one that cannot even be looked at.
+        kept.starts_with(base.join("quarantine").join(entry.seq.to_string()))
+            && matches!(kept.try_exists(), Ok(false))
             && Path::new(&entry.trace.location).exists()
     }
 
@@ -403,6 +409,19 @@ mod tests {
         assert!(store.settled_outside(&removed));
         fs::remove_dir_all(&place).unwrap();
         assert!(!store.settled_outside(&removed), "gone from both: not back");
+        let _ = fs::remove_dir_all(&work);
+    }
+
+    #[test]
+    fn a_copy_noted_outside_this_quarantine_never_counts_as_back() {
+        let work = temp("moved");
+        let place = work.join("App");
+        fs::create_dir_all(&place).unwrap();
+        let store = LocalCleanup::in_dir(work.join("Purifex"));
+        let t = trace(TraceKind::Folder, &place.to_string_lossy());
+        let elsewhere = work.join("Otra").join("quarantine").join("1").join("App");
+        let moved = entry(1, t, elsewhere.to_string_lossy().into_owned());
+        assert!(!store.settled_outside(&moved));
         let _ = fs::remove_dir_all(&work);
     }
 

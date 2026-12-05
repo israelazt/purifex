@@ -75,7 +75,7 @@ const HANDLERS: [&str; 5] = [
 ];
 
 /// Everything of the shell that runs or loads a program of the app.
-pub fn find_shell(seeds: &Seeds) -> Vec<Candidate> {
+pub fn find_shell(seeds: &Seeds) -> Result<Vec<Candidate>, String> {
     // The classes are thousands of keys in each place: each place is read on its own thread.
     // (`REAL` is a constant: every thread makes its own copy of the roots.)
     std::thread::scope(|scope| {
@@ -83,12 +83,11 @@ pub fn find_shell(seeds: &Seeds) -> Vec<Candidate> {
             .map(|i| scope.spawn(move || find_com(&REAL[i..=i], seeds)))
             .collect();
         let menu = scope.spawn(|| find_context_menu(&REAL, seeds));
-        let mut found: Vec<Candidate> = classes
-            .into_iter()
-            .flat_map(|place| place.join().unwrap_or_default())
-            .collect();
-        found.extend(menu.join().unwrap_or_default());
-        found
+        let mut found = Vec::new();
+        for place in classes.into_iter().chain([menu]) {
+            found.extend(place.join().map_err(|_| "la búsqueda se interrumpió")?);
+        }
+        Ok(found)
     })
 }
 

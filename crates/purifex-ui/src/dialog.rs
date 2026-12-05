@@ -494,6 +494,21 @@ mod tests {
     }
 
     #[test]
+    fn a_place_that_could_not_be_read_is_named_in_the_window() {
+        let mut report = mixed_report(1, 1);
+        assert!(!view(&model_with(report.clone()))
+            .unwrap()
+            .body
+            .contains("No se pudo mirar"));
+        report.not_read = vec!["las tareas programadas (acceso denegado)".into()];
+        let body = view(&model_with(report)).unwrap().body;
+        assert!(
+            body.contains("No se pudo mirar en: las tareas programadas (acceso denegado)."),
+            "{body}"
+        );
+    }
+
+    #[test]
     fn the_window_is_as_tall_as_its_headings_and_rows_need() {
         let one_kind = view(&model_with(mixed_report(3, 0))).unwrap();
         let two_kinds = view(&model_with(mixed_report(2, 1))).unwrap();

@@ -118,6 +118,8 @@ pub struct Found {
     pub candidates: Vec<crate::app_traces::Candidate>,
     /// The search ran out of time and may have missed some candidates.
     pub incomplete: bool,
+    /// The places that could not be read, each with why, in words for the person.
+    pub not_read: Vec<String>,
     /// Profiles of other people of this computer that could not be read (only an
     /// administrator can): the search did not look in them.
     pub other_users_unread: usize,

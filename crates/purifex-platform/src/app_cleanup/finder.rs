@@ -200,24 +200,42 @@ fn keys_named(names: &[String]) -> Vec<Candidate> {
 /// What Windows runs or allows on its own (services, tasks, firewall, COM and the context
 /// menu). Each step waits on something slow (the registry by thousands, a process), and none
 /// needs another: they run side by side.
-fn system_places(seeds: &Seeds) -> Vec<Candidate> {
-    let steps: [fn(&Seeds) -> Vec<Candidate>; 6] = [
-        find_path_entries,
-        find_services,
-        find_tasks,
-        find_firewall_rules,
-        find_shell,
-        find_typelibs,
+fn system_places(seeds: &Seeds) -> (Vec<Candidate>, Vec<String>) {
+    let steps: [(&str, Step); 6] = [
+        ("el PATH", find_path_entries),
+        ("los servicios", find_services),
+        ("las tareas programadas", find_tasks),
+        ("las reglas del cortafuegos", find_firewall_rules),
+        ("el menú contextual y los componentes", find_shell),
+        ("las bibliotecas de tipos", |seeds| Ok(find_typelibs(seeds))),
     ];
+    side_by_side(&steps, seeds)
+}
+
+type Step = fn(&Seeds) -> Result<Vec<Candidate>, String>;
+
+/// Runs each step on its own thread: what they found, and the places that could not be read,
+/// with why. A step that breaks down is one that was not read, not one that found nothing.
+fn side_by_side(steps: &[(&str, Step)], seeds: &Seeds) -> (Vec<Candidate>, Vec<String>) {
     std::thread::scope(|scope| {
         let running: Vec<_> = steps
             .iter()
-            .map(|step| scope.spawn(|| step(seeds)))
+            .map(|(place, step)| (place, scope.spawn(move || step(seeds))))
             .collect();
-        running
-            .into_iter()
-            .flat_map(|step| step.join().unwrap_or_default())
-            .collect()
+        let (mut found, mut not_read) = (Vec::new(), Vec::new());
+        for (place, step) in running {
+            let said = step
+                .join()
+                .unwrap_or_else(|_| Err("la búsqueda se interrumpió".into()));
+            match said {
+                Ok(candidates) => found.extend(candidates),
+                Err(why) => {
+                    purifex_domain::log_warn!("{place} could not be read: {why}");
+                    not_read.push(format!("{place} ({why})"));
+                }
+            }
+        }
+        (found, not_read)
     })
 }
 
@@ -276,13 +294,14 @@ impl TraceFinder for WindowsTraceFinder {
         .concat();
         let keys = keys_named(&names);
         step(SearchStep::Registry);
-        let system = system_places(&seeds);
+        let (system, not_read) = system_places(&seeds);
         step(SearchStep::System);
         let candidates = [registered, files, registry, named, keys, system].concat();
         Ok(Found {
             seeds,
             candidates,
             incomplete: !complete,
+            not_read,
             other_users_unread: others.unread,
         })
     }
@@ -299,6 +318,20 @@ mod tests {
         discover_extensions, find_associations, find_program_keys, find_values, Hives,
     };
     use super::*;
+
+    #[test]
+    fn a_step_that_fails_or_breaks_down_is_a_place_not_read_and_the_others_still_count() {
+        let found: Step = |_| Ok(vec![Candidate::default()]);
+        let fails: Step = |_| Err("acceso denegado".into());
+        let breaks: Step = |_| panic!("on purpose");
+        let steps = [("uno", found), ("dos", fails), ("tres", breaks)];
+        let (candidates, not_read) = side_by_side(&steps, &Seeds::default());
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(
+            not_read,
+            ["dos (acceso denegado)", "tres (la búsqueda se interrumpió)"]
+        );
+    }
 
     /// Runs `step`, prints how long it took and how many things it found.
     fn timed<T>(label: &str, step: impl FnOnce() -> (T, usize)) -> T {
@@ -354,10 +387,18 @@ mod tests {
         timed("program keys", || {
             ((), find_program_keys(&hives, &names, &seeds).len())
         });
-        timed("services", || ((), find_services(&seeds).len()));
-        timed("tasks", || ((), find_tasks(&seeds).len()));
-        timed("firewall", || ((), find_firewall_rules(&seeds).len()));
-        timed("com + menu", || ((), find_shell(&seeds).len()));
+        timed("services", || {
+            ((), find_services(&seeds).unwrap_or_default().len())
+        });
+        timed("tasks", || {
+            ((), find_tasks(&seeds).unwrap_or_default().len())
+        });
+        timed("firewall", || {
+            ((), find_firewall_rules(&seeds).unwrap_or_default().len())
+        });
+        timed("com + menu", || {
+            ((), find_shell(&seeds).unwrap_or_default().len())
+        });
         timed("WHOLE SEARCH", || {
             ((), WindowsTraceFinder.candidates(&app).unwrap().len())
         });

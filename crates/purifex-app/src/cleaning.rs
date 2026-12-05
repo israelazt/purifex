@@ -184,6 +184,7 @@ impl Cleaning {
             failed: done.failed,
             in_use: done.in_use,
             incomplete: preview.incomplete,
+            not_read: preview.not_read,
             ..Default::default()
         })
     }

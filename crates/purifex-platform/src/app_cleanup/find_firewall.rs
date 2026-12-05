@@ -13,19 +13,20 @@ use crate::registry::{Key, View};
 const RULES: &str =
     r"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules";
 
-pub fn find_firewall_rules(seeds: &Seeds) -> Vec<Candidate> {
+pub fn find_firewall_rules(seeds: &Seeds) -> Result<Vec<Candidate>, String> {
     rules_in(HKEY_LOCAL_MACHINE, "HKLM", RULES, seeds)
 }
 
 /// The same under any key (a scratch one in the tests).
-fn rules_in(root: HKEY, label: &str, path: &str, seeds: &Seeds) -> Vec<Candidate> {
+fn rules_in(root: HKEY, label: &str, path: &str, seeds: &Seeds) -> Result<Vec<Candidate>, String> {
     let Some(folder) = seeds.folder.as_deref() else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let Some(key) = Key::open(root, path, View::Bits64) else {
-        return Vec::new();
+        return Err(format!("no se pudo abrir {label}\\{path}"));
     };
-    key.values()
+    Ok(key
+        .values()
         .into_iter()
         .filter_map(|(name, text)| {
             let text = expand(&text?);
@@ -37,7 +38,7 @@ fn rules_in(root: HKEY, label: &str, path: &str, seeds: &Seeds) -> Vec<Candidate
                 ..Default::default()
             })
         })
-        .collect()
+        .collect())
 }
 
 #[cfg(test)]
@@ -58,10 +59,13 @@ mod tests {
         add("cerca", r"C:\Programas\PurifexApp2\a.exe");
         add("fuera", r"C:\Windows\System32\svchost.exe");
         let seeds = Seeds::new(Some(r"C:\Programas\PurifexApp"), &[], &[]);
-        let found = rules_in(HKEY_CURRENT_USER, "HKCU", &base, &seeds);
+        let found = rules_in(HKEY_CURRENT_USER, "HKCU", &base, &seeds).unwrap();
         let _ = reg(&["delete", &full, "/f"]);
         let names: Vec<_> = found.iter().filter_map(|c| c.value.as_deref()).collect();
         assert_eq!(names, ["dentro"]);
-        assert!(rules_in(HKEY_CURRENT_USER, "HKCU", &base, &Seeds::default()).is_empty());
+        assert_eq!(
+            rules_in(HKEY_CURRENT_USER, "HKCU", &base, &Seeds::default()),
+            Ok(Vec::new())
+        );
     }
 }

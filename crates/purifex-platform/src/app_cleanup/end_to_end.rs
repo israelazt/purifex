@@ -70,6 +70,7 @@ impl Scene {
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
+        panic!("el Programador de tareas no lista la tarea recién creada al cabo de 10 s");
     }
 
     fn program(&self) -> String {

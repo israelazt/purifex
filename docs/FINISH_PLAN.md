@@ -161,6 +161,9 @@ están en ese plan, en su bloque 4.
 - **F1.23** (baja, visto al preparar F3.1) `E2E_LOG.md` pide abrir `purifexw.exe` desde el menú
   Inicio, pero `tools/install.ps1` solo copia `purifex.exe` y su acceso directo abre
   `purifex.exe ui`. *Hecho cuando* la copia local se abre igual que la que instala Fexarium.
+- **F1.24** (baja, visto al hacer F1.14) Los sitios que no se pudieron leer solo se dicen en la
+  ventana de restos. El panel de «ya se desinstaló» puede decir «No se encontraron restos», y
+  `purifex apps traces` sin `--json` no los nombra. *Hecho cuando* los dos los dicen.
 
 Visto y correcto: quitar `was_forced` (F1.2). Su único uso era decidir si se aplicaba la regla,
 y la regla ahora vale siempre, así que guardar ese dato no serviría de nada. La excepción
@@ -278,3 +281,4 @@ Solo lectura y respuestas en el chat (`REVIEW.md`, sección 4).
 - 2026-12-05 · Listo para F3.1 (F1.17 y F1.18 hechas).
 - 2026-12-05 · F1.13 a y b hechas: la prueba de cierre se llama por lo que demuestra, hay una en `uninstall_prep.rs` (falla si se quita el `cancel`, comprobado) y el margen del límite es 100 + 200 + 100 ms. Corrige la línea de F1.5: lo de que ningún tick pasa de 50 ms vale para devolver y para leer dispositivos, **no** para el borrado, que sigue en el hilo de la ventana.
 - 2026-12-05 · F1.13c sin hacer: medir el borrado de los restos de `fex-sonda` necesita instalarla (administrador, UAC) y pulsar en la ventana; la sesión de Claude no tiene permisos ni puede pulsar. Va con F3.1.
+- 2026-12-05 · F1.14 hecho: cada paso de la búsqueda dice lo que no pudo leer (también si se interrumpe) y la ventana de restos lo nombra. Búsqueda real de solo lectura en este equipo: ningún sitio sin leer. Sobre F1.7: este cambio **no explica** aquel fallo, pero la próxima vez la prueba dirá si fue el Programador de tareas (`wait_until_listed` ahora falla con su mensaje) y la búsqueda dirá si `schtasks` falló. F1.7 sigue abierta.

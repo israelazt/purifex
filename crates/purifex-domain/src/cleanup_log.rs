@@ -95,6 +95,9 @@ pub struct CleanReport {
     /// The search ran out of time (reading shortcuts on a slow disk) and may have missed
     /// some traces: it should be looked for again.
     pub incomplete: bool,
+    /// The places the search could not read, each with why.
+    #[serde(default)]
+    pub not_read: Vec<String>,
     /// Profiles of other people of this computer that could not be read, so only part of the
     /// computer was looked at (an administrator reads them all).
     pub other_users_unread: usize,

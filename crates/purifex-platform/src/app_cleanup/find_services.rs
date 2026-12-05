@@ -12,19 +12,24 @@ use crate::registry::{Key, View};
 const SERVICES: &str = r"SYSTEM\CurrentControlSet\Services";
 
 /// The services of this machine whose `ImagePath` points into `seeds.folder`.
-pub fn find_services(seeds: &Seeds) -> Vec<Candidate> {
+pub fn find_services(seeds: &Seeds) -> Result<Vec<Candidate>, String> {
     services_in(HKEY_LOCAL_MACHINE, "HKLM", SERVICES, seeds)
 }
 
 /// The same under any key (a scratch one in the tests).
-fn services_in(root: HKEY, label: &str, path: &str, seeds: &Seeds) -> Vec<Candidate> {
+fn services_in(
+    root: HKEY,
+    label: &str,
+    path: &str,
+    seeds: &Seeds,
+) -> Result<Vec<Candidate>, String> {
     let Some(folder) = seeds.folder.as_deref() else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let Some(parent) = Key::open(root, path, View::Bits64) else {
-        return Vec::new();
+        return Err(format!("no se pudo abrir {label}\\{path}"));
     };
-    parent
+    Ok(parent
         .subkeys()
         .into_iter()
         .filter_map(|name| {
@@ -37,7 +42,7 @@ fn services_in(root: HKEY, label: &str, path: &str, seeds: &Seeds) -> Vec<Candid
                 ..Default::default()
             })
         })
-        .collect()
+        .collect())
 }
 
 /// `%ProgramFiles%\App\a.exe` as the path it names: `ImagePath` is an expandable string.
@@ -99,11 +104,14 @@ mod tests {
         add("Cerca", r"C:\Programas\PurifexApp2\svc.exe");
         add("Fuera", r"C:\Windows\System32\svchost.exe -k x");
         let seeds = Seeds::new(Some(r"C:\Programas\PurifexApp"), &[], &[]);
-        let found = services_in(HKEY_CURRENT_USER, "HKCU", &base, &seeds);
+        let found = services_in(HKEY_CURRENT_USER, "HKCU", &base, &seeds).unwrap();
         let _ = reg(&["delete", &full, "/f"]);
         let names: Vec<&str> = found.iter().map(|c| c.location.as_str()).collect();
         assert_eq!(names, [format!(r"HKCU\{base}\Dentro")]);
         // Without a folder there is nothing to compare with.
-        assert!(services_in(HKEY_CURRENT_USER, "HKCU", &base, &Seeds::default()).is_empty());
+        assert_eq!(
+            services_in(HKEY_CURRENT_USER, "HKCU", &base, &Seeds::default()),
+            Ok(Vec::new())
+        );
     }
 }

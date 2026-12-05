@@ -180,6 +180,12 @@ fn traces_body(m: &Model, report: &CleanReport) -> String {
     if report.incomplete {
         body.push_str(" La búsqueda se cortó por tiempo y puede faltar algo: pulsa «Buscar otra vez» para completarla.");
     }
+    if !report.not_read.is_empty() {
+        body.push_str(&format!(
+            " No se pudo mirar en: {}. Pulsa «Buscar otra vez».",
+            report.not_read.join("; ")
+        ));
+    }
     if let Some(note) = report.other_users_note() {
         body.push(' ');
         body.push_str(&note);

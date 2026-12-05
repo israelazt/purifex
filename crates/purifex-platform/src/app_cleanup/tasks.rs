@@ -18,14 +18,17 @@ use crate::system_tools;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// The tasks whose action runs something inside `seeds.folder`.
-pub fn find_tasks(seeds: &Seeds) -> Vec<Candidate> {
+pub fn find_tasks(seeds: &Seeds) -> Result<Vec<Candidate>, String> {
     let Some(folder) = seeds.folder.as_deref() else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
-    let Ok(output) = schtasks(&["/query", "/xml"]) else {
-        return Vec::new();
-    };
-    parse_tasks(&String::from_utf8_lossy(&output))
+    tasks_in(schtasks(&["/query", "/xml"]), folder)
+}
+
+/// The same from what the listing of the scheduler answered.
+fn tasks_in(listing: Result<Vec<u8>, String>, folder: &str) -> Result<Vec<Candidate>, String> {
+    let output = listing?;
+    Ok(parse_tasks(&String::from_utf8_lossy(&output))
         .into_iter()
         .filter(|(_, actions)| path_refers_to(&expand(actions), folder))
         .map(|(path, actions)| Candidate {
@@ -34,7 +37,7 @@ pub fn find_tasks(seeds: &Seeds) -> Vec<Candidate> {
             text: Some(expand(&actions)),
             ..Default::default()
         })
-        .collect()
+        .collect())
 }
 
 /// `schtasks /query /xml` writes every task as `<!-- \Path -->` followed by its XML. Gives
@@ -162,6 +165,13 @@ mod tests {
 <!-- \Sin accion -->
 <Task><Triggers/></Task>
 </Tasks>"#;
+
+    #[test]
+    fn a_listing_that_fails_is_said_and_not_taken_for_no_tasks() {
+        let why = tasks_in(Err("schtasks.exe: acceso denegado".into()), r"C:\App").unwrap_err();
+        assert!(why.contains("acceso denegado"));
+        assert_eq!(tasks_in(Ok(Vec::new()), r"C:\App"), Ok(Vec::new()));
+    }
 
     #[test]
     fn each_task_gives_its_path_and_what_it_runs_and_a_task_without_actions_is_skipped() {

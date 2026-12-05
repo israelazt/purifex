@@ -82,6 +82,7 @@ impl SearchJob {
             proposed,
             to_review,
             incomplete: found.incomplete,
+            not_read: found.not_read,
             other_users_unread: found.other_users_unread,
             still_installed: self.installed,
             ..Default::default()

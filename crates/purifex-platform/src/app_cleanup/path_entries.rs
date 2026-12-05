@@ -11,17 +11,21 @@ use super::expand;
 use super::registry_write::{self, RawValue};
 
 /// The folders of `PATH`, in the person's list and in the machine's, that are in the app's.
-pub fn find_path_entries(seeds: &Seeds) -> Vec<Candidate> {
+pub fn find_path_entries(seeds: &Seeds) -> Result<Vec<Candidate>, String> {
     entries_in(&[path_list::OF_THE_USER, path_list::OF_THE_MACHINE], seeds)
 }
 
-fn entries_in(keys: &[&str], seeds: &Seeds) -> Vec<Candidate> {
+fn entries_in(keys: &[&str], seeds: &Seeds) -> Result<Vec<Candidate>, String> {
     let Some(folder) = seeds.folder.as_deref() else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
     let mut found = Vec::new();
     for key in keys {
-        let Ok((_, list)) = read(key) else { continue };
+        // A user without a `PATH` of their own is not a list that could not be read.
+        if registry_write::read_value_raw(key, VALUE) == Err(registry_write::RegError::NotFound) {
+            continue;
+        }
+        let (_, list) = read(key).map_err(|why| format!("{key}: {why}"))?;
         for entry in path_list::folders(&list) {
             let written_out = expand(entry);
             if path_refers_to(&written_out, folder) {
@@ -35,7 +39,7 @@ fn entries_in(keys: &[&str], seeds: &Seeds) -> Vec<Candidate> {
             }
         }
     }
-    found
+    Ok(found)
 }
 
 /// The list of a key, with its value as stored (for its type).
@@ -103,7 +107,7 @@ mod tests {
         };
         set_value_raw(&key, VALUE, &expanding).unwrap();
         let seeds = Seeds::new(Some(r"C:\Tools\Zed"), &[], &[]);
-        let found = entries_in(&[&key], &seeds);
+        let found = entries_in(&[&key], &seeds).unwrap();
         let mut saved = None;
         let out = take_out(&key, r"C:\Tools\Zed\bin", |raw| {
             saved = Some(raw.clone());

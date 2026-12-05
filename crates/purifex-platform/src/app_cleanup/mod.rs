@@ -2,6 +2,7 @@
 //! places that might hold them, starting the app's own uninstaller, and a
 //! quarantine that can give back whatever was removed.
 
+mod as_the_person;
 mod backup;
 #[cfg(test)]
 mod end_to_end;

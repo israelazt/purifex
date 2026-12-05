@@ -2,19 +2,20 @@
 //! uninstallers (the ones made with NSIS) copy themselves to the temporary folder, start the
 //! copy and end at once: only a job, which its children join, tells when all of it is over.
 
-use std::os::windows::io::AsRawHandle;
+use std::os::windows::io::{AsRawHandle, OwnedHandle};
 use std::process::Child;
 use std::sync::Mutex;
 
 use purifex_domain::ports::Running;
 use windows::core::PCWSTR;
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JobObjectBasicAccountingInformation,
     JobObjectExtendedLimitInformation, QueryInformationJobObject, SetInformationJobObject,
     JOBOBJECT_BASIC_ACCOUNTING_INFORMATION, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
     JOB_OBJECT_LIMIT_BREAKAWAY_OK,
 };
+use windows::Win32::System::Threading::WaitForSingleObject;
 
 /// A job without limits: closing it does not end anything that is in it.
 #[derive(Debug)]
@@ -34,7 +35,7 @@ impl Drop for Job {
 
 impl Job {
     /// A job holding the process, and what it starts from now on.
-    fn holding(child: &Child) -> windows::core::Result<Self> {
+    fn holding(process: HANDLE) -> windows::core::Result<Self> {
         // SAFETY: no security attributes and no name.
         let job = Self(unsafe { CreateJobObjectW(None, PCWSTR::null()) }?);
         // An uninstaller that asks to leave its job must still be able to start.
@@ -49,8 +50,8 @@ impl Job {
                 std::mem::size_of_val(&limits) as u32,
             )
         }?;
-        // SAFETY: the handle of the child lives as long as `child`.
-        unsafe { AssignProcessToJobObject(job.0, HANDLE(child.as_raw_handle())) }?;
+        // SAFETY: the caller keeps the process handle open.
+        unsafe { AssignProcessToJobObject(job.0, process) }?;
         Ok(job)
     }
 
@@ -72,32 +73,62 @@ impl Job {
     }
 }
 
+/// The process that was started: one of the standard library, or one made with a token.
+#[derive(Debug)]
+enum First {
+    Child(Mutex<Child>),
+    Process(OwnedHandle),
+}
+
+impl First {
+    fn ended(&self) -> bool {
+        match self {
+            First::Child(child) => child
+                .lock()
+                .is_ok_and(|mut child| matches!(child.try_wait(), Ok(Some(_)))),
+            // SAFETY: the handle is open; waiting no time only asks.
+            First::Process(process) => unsafe {
+                WaitForSingleObject(HANDLE(process.as_raw_handle()), 0) == WAIT_OBJECT_0
+            },
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct ProcessTree {
-    child: Mutex<Child>,
+    first: First,
     job: Option<Job>,
 }
 
 impl ProcessTree {
     /// Follows a process just started. Without a job only the process itself is followed.
     pub(super) fn of(child: Child) -> Self {
-        let job = Job::holding(&child)
-            .map_err(|e| purifex_domain::log_error!("job of the uninstaller: {e}"))
-            .ok();
+        let job = job_of(HANDLE(child.as_raw_handle()));
         Self {
-            child: Mutex::new(child),
+            first: First::Child(Mutex::new(child)),
+            job,
+        }
+    }
+
+    /// The same, of a process known only by its handle.
+    pub(super) fn of_process(process: OwnedHandle) -> Self {
+        let job = job_of(HANDLE(process.as_raw_handle()));
+        Self {
+            first: First::Process(process),
             job,
         }
     }
 }
 
+fn job_of(process: HANDLE) -> Option<Job> {
+    Job::holding(process)
+        .map_err(|e| purifex_domain::log_error!("job of the uninstaller: {e}"))
+        .ok()
+}
+
 impl Running for ProcessTree {
     fn finished(&self) -> bool {
-        let ended = self
-            .child
-            .lock()
-            .is_ok_and(|mut child| matches!(child.try_wait(), Ok(Some(_))));
-        ended && self.job.as_ref().is_none_or(|job| job.alive() == Some(0))
+        self.first.ended() && self.job.as_ref().is_none_or(|job| job.alive() == Some(0))
     }
 }
 
@@ -141,10 +172,7 @@ mod tests {
         // What NSIS does: the first program ends at once and another one carries on.
         let tree = started("start /b ping -n 5 127.0.0.1");
         std::thread::sleep(Duration::from_millis(1500));
-        assert!(
-            matches!(tree.child.lock().unwrap().try_wait(), Ok(Some(_))),
-            "the first one ended"
-        );
+        assert!(tree.first.ended(), "the first one ended");
         assert!(!tree.finished(), "the other one is still going");
         assert!(wait_for_end(&tree));
     }

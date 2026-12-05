@@ -5,49 +5,86 @@
 use std::io::ErrorKind;
 use std::os::windows::process::CommandExt;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Child, Command};
 use std::sync::Arc;
 
 use purifex_domain::apps::InstalledApp;
-use purifex_domain::ports::{Running, Uninstaller};
-use purifex_domain::seeds::command_path;
-use purifex_domain::uninstall_command::that_removes;
+use purifex_domain::ports::{Elevation, Running, Uninstaller};
+use purifex_domain::uninstall_command::{runs_as_the_person, split, that_removes};
 
+use super::as_the_person;
 use super::process_tree::ProcessTree;
+use crate::elevation::WindowsElevation;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 pub struct RegisteredUninstaller;
 
-/// The command as the app registered it, if it is safe to hand to the shell: the
-/// registry is writable by programs, so anything that chains commands is refused.
-pub fn safe_command(app: &InstalledApp) -> Result<&str, String> {
+/// The command as the app registered it.
+fn registered(app: &InstalledApp) -> Result<&str, String> {
     let command = app
         .uninstall
         .as_deref()
         .map(str::trim)
         .filter(|c| !c.is_empty())
         .ok_or("esta app no registró cómo desinstalarla")?;
-    if command
-        .chars()
-        .any(|c| matches!(c, '&' | '|' | '<' | '>' | '^' | '%' | '\n' | '\r'))
-    {
+    if command.contains(['\n', '\r']) {
+        return Err("el comando de desinstalación tiene varias líneas: no se ejecuta".into());
+    }
+    Ok(command)
+}
+
+/// How an uninstaller is started: a program and its arguments, exactly as written. No shell
+/// reads them, so nothing in them chains another command.
+#[derive(Debug, PartialEq, Eq)]
+struct Start {
+    program: String,
+    arguments: String,
+}
+
+/// What only a shell can run, with the command it is given. The registry is writable by
+/// programs, so there anything that chains commands is refused.
+fn through_shell(command: &str) -> Result<Start, String> {
+    if command.contains(['&', '|', '<', '>', '^', '%']) {
         return Err(
             "el comando de desinstalación tiene caracteres que no se ejecutan desde aquí".into(),
         );
     }
-    Ok(command)
+    Ok(Start {
+        program: "cmd".into(),
+        arguments: format!("/C \"{command}\""),
+    })
+}
+
+fn is_batch(program: &str) -> bool {
+    let lower = program.to_ascii_lowercase();
+    lower.ends_with(".bat") || lower.ends_with(".cmd")
+}
+
+fn how_to_start(app: &InstalledApp) -> Result<Start, String> {
+    let command = that_removes(registered(app)?);
+    let parts = split(&command, |path| Path::new(path).is_file())
+        .ok_or("el comando de desinstalación no nombra ningún programa")?;
+    if parts.program.contains('%') {
+        return Err("el desinstalador se nombra con una variable: no se ejecuta desde aquí".into());
+    }
+    if is_batch(parts.program) {
+        return through_shell(&command);
+    }
+    Ok(Start {
+        program: parts.program.to_string(),
+        arguments: parts.arguments.to_string(),
+    })
 }
 
 /// Programs of Windows that take what to remove as arguments: a well formed command is enough.
 const OF_WINDOWS: [&str; 2] = ["msiexec", "rundll32"];
 
-/// The program of `command` when it is given with its whole path and is not there, or is
-/// empty. What cannot be told (a bare name that Windows looks for, a file that cannot be
-/// looked at) is `None`: Windows decides.
-fn missing_program(command: &str) -> Option<String> {
-    let program = command_path(command)?;
-    let path = Path::new(&program);
+/// The program, when it is given with its whole path and is not there, or is empty. What
+/// cannot be told (a bare name that Windows looks for, a file that cannot be looked at) is
+/// `None`: Windows decides.
+fn missing_program(program: &str) -> Option<&str> {
+    let path = Path::new(program);
     let of_windows = path.file_stem().is_some_and(|stem| {
         OF_WINDOWS
             .iter()
@@ -63,9 +100,37 @@ fn missing_program(command: &str) -> Option<String> {
     gone.then_some(program)
 }
 
+/// With the rights Purifex has.
+fn spawn(start: &Start) -> std::io::Result<Child> {
+    let mut command = Command::new(&start.program);
+    command.raw_arg(&start.arguments);
+    // Only the shell is hidden: an uninstaller that talks in a console shows it.
+    if start.program == "cmd" {
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command.spawn()
+}
+
+fn run(app: &InstalledApp, start: &Start) -> Result<ProcessTree, String> {
+    if runs_as_the_person(&app.id, WindowsElevation.is_elevated()) {
+        let line = format!("\"{}\" {}", start.program, start.arguments);
+        return as_the_person::start(&line).map(ProcessTree::of_process);
+    }
+    let started = match spawn(start) {
+        // A name that is not a program by itself (a script of the `PATH`): the shell finds it.
+        Err(e) if e.kind() == ErrorKind::NotFound && !Path::new(&start.program).is_absolute() => {
+            spawn(&through_shell(&that_removes(registered(app)?))?)
+        }
+        other => other,
+    };
+    started
+        .map(ProcessTree::of)
+        .map_err(|e| format!("no se pudo iniciar el desinstalador: {e}"))
+}
+
 impl Uninstaller for RegisteredUninstaller {
     fn check(&self, app: &InstalledApp) -> Result<(), String> {
-        match missing_program(safe_command(app)?) {
+        match missing_program(&how_to_start(app)?.program) {
             None => Ok(()),
             Some(program) => Err(format!(
                 "El desinstalador de {} no está en su sitio ({program}). Puedes quitarla con la desinstalación forzada.",
@@ -75,13 +140,8 @@ impl Uninstaller for RegisteredUninstaller {
     }
 
     fn launch(&self, app: &InstalledApp) -> Result<Arc<dyn Running>, String> {
-        let command = that_removes(safe_command(app)?);
-        Command::new("cmd")
-            .raw_arg(format!("/C \"{command}\""))
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()
-            .map(|child| Arc::new(ProcessTree::of(child)) as Arc<dyn Running>)
-            .map_err(|e| format!("no se pudo iniciar el desinstalador: {e}"))
+        let tree = run(app, &how_to_start(app)?)?;
+        Ok(Arc::new(tree) as Arc<dyn Running>)
     }
 }
 
@@ -126,30 +186,48 @@ mod tests {
             "uninstall.exe /S",
             "winget uninstall x",
         ] {
-            assert_eq!(missing_program(command), None, "{command}");
+            let start = how_to_start(&app(Some(command))).unwrap();
+            assert_eq!(missing_program(&start.program), None, "{command}");
         }
     }
 
     #[test]
-    fn the_usual_commands_pass_and_chained_or_empty_ones_do_not() {
-        for ok in [
-            r#""C:\Program Files\X\unins000.exe""#,
-            "MsiExec.exe /X{0A1B2C3D-0000-0000-0000-000000000000}",
-            r#""C:\X\u.exe" /uninstall"#,
-        ] {
-            assert!(safe_command(&app(Some(ok))).is_ok(), "{ok}");
-        }
+    fn signs_of_a_shell_are_text_for_a_program_and_refused_for_a_script() {
+        let bun = r#"powershell -c "& 'C:\u\uninstall.ps1'" -ExecutionPolicy Bypass"#;
+        let start = how_to_start(&app(Some(bun))).unwrap();
+        assert_eq!(start.program, "powershell");
+        assert!(start.arguments.starts_with(r#"-c "& "#));
+        let script = how_to_start(&app(Some(r#""C:\X\u.cmd" /S"#))).unwrap();
+        assert_eq!(script.program, "cmd");
         for bad in [
-            "calc & del /q C:\\x",
-            "a | b",
-            "a > b",
-            "%COMSPEC% /c x",
-            "x ^& y",
+            r#""C:\X\u.cmd" & calc"#,
+            r"%COMSPEC% /c x",
+            "a\nb",
             "",
             "   ",
         ] {
-            assert!(safe_command(&app(Some(bad))).is_err(), "{bad:?}");
+            assert!(how_to_start(&app(Some(bad))).is_err(), "{bad:?}");
         }
-        assert!(safe_command(&app(None)).is_err());
+        assert!(how_to_start(&app(None)).is_err());
+    }
+
+    #[test]
+    fn what_follows_an_ampersand_never_runs_as_another_command() {
+        let marker = std::env::temp_dir().join(format!("purifex-chain-{}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&marker);
+        // The test program itself, asked to run no test.
+        let me = std::env::current_exe().unwrap();
+        let command = format!(
+            "\"{}\" --exact nothing_by_this_name & echo chained > \"{}\"",
+            me.display(),
+            marker.display()
+        );
+        let tree = RegisteredUninstaller.launch(&app(Some(&command))).unwrap();
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while !tree.finished() && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert!(tree.finished());
+        assert!(!marker.exists());
     }
 }

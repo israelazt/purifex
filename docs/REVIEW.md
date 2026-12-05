@@ -255,10 +255,18 @@ tu IA» y su motivo, y se borran solas a los 7 días.
   algo protegido se rechaza con su motivo, las aceptadas salen desmarcadas con su etiqueta y
   caducan a los 7 días.
 
-## 5. Decisiones que esperan al autor
+## 5. Decisiones
+
+**Tomadas por el autor (2026-12-04):**
+
+- **MCP: opción A.** Hechos de solo lectura y respuesta en el chat (M0–M3). La opción B (M5)
+  queda para después de la 0.1.1.
+- **Bluetooth: se ofrece solo después de B5.** B1–B4 se hacen; hasta que B5 pase en el equipo del
+  autor, la regla no ofrece nada en ninguna versión publicada.
+
+**Pendientes:**
 
 1. Quitar la 0.1.0 del catálogo (urgente).
-2. Bluetooth en la 0.1.1 o en la siguiente (depende de B5, que solo se puede hacer en su equipo).
-3. MCP: confirmar **A primero** y si se investiga el último uso (M4) antes de prometerlo.
-4. Dejar genéricos los documentos y subir los commits; después, etiquetar la 0.1.1 cuando
+2. Si se investiga el último uso (M4) antes de prometerlo.
+3. Dejar genéricos los documentos y subir los commits; después, etiquetar la 0.1.1 cuando
    `E2E_LOG.md` tenga su línea.

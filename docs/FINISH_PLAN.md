@@ -158,6 +158,9 @@ están en ese plan, en su bloque 4.
   Purifex sigue esperando, así que devolver responde «hay un desinstalador abierto» aunque ya no
   lo esté. *Hecho cuando* en ese caso el mensaje dice que pulse «Dejar de esperar», o devolver
   deja de esperar por su cuenta (decidirlo en la revisión).
+- **F1.23** (baja, visto al preparar F3.1) `E2E_LOG.md` pide abrir `purifexw.exe` desde el menú
+  Inicio, pero `tools/install.ps1` solo copia `purifex.exe` y su acceso directo abre
+  `purifex.exe ui`. *Hecho cuando* la copia local se abre igual que la que instala Fexarium.
 
 Visto y correcto: quitar `was_forced` (F1.2). Su único uso era decidir si se aplicaba la regla,
 y la regla ahora vale siempre, así que guardar ese dato no serviría de nada. La excepción
